@@ -2,10 +2,10 @@
 
 | 项目 | 内容 |
 |---|---|
-| 版本 | v0.1 |
-| 日期 | 2026-11-25 |
-| 状态 | 蓝图已定，骨架待搭建 |
-| 上游 | `docs/01_requirements.md` v0.3 |
+| 版本 | v0.2（2026-12-02 按 5.4 真实实现校正） |
+| 日期 | 2026-11-25 初稿 / 2026-12-02 修订 |
+| 状态 | 第 1–5 步已落地；蓝图与实现差异见文末「附二」 |
+| 上游 | `docs/01_requirements.md` v0.5 |
 
 ## 1. 本步目标
 
@@ -17,35 +17,41 @@
 
 ```
 项目根目录/
-├── docker-compose.yml          # 第 3 步  PG 16 容器定义
-├── pyproject.toml              # 第 3 步  依赖与项目元数据（src 布局在此声明）
-├── .env.example                # 第 3 步  配置键名模板，无真实值
-├── .env                        # 第 3 步  本地真实配置（.gitignore 排除）
-├── .gitignore                  # 第 4 步
-├── README.md                   # 第 4 步建骨架，第 7 步补全
+├── docker-compose.yml          # ✅ 第 3 步  PG 16 容器定义
+├── pyproject.toml              # ✅ 第 3 步  依赖与项目元数据（src 布局在此声明）
+├── .env.example                # ✅ 第 3 步  配置键名模板，无真实值
+├── .env                        # ✅ 第 3 步  本地真实配置（.gitignore 排除）
+├── .gitignore                  # ✅ 第 4 步
+├── README.md                   # ✅ 第 4 步建骨架，第 7 步补全
 ├── CHANGELOG.md                # 第 7 步
 ├── docs/
-│   ├── 01_requirements.md      # ✅ 第 1 步已完成
-│   ├── 02_architecture.md      # ✅ 本步产出
-│   ├── 03_setup.md             # 第 3 步  环境搭建记录
-│   ├── 04_contributing.md      # 第 4 步  提交与分支规范
+│   ├── 01_requirements.md      # ✅ 第 1 步（v0.5）
+│   ├── 02_architecture.md      # ✅ 第 2 步（v0.2 已校正）
+│   ├── 03_setup.md             # ✅ 第 3 步  环境搭建记录
+│   ├── 04_contributing.md      # 计划中（第 4 步未产出）
 │   ├── 06_evaluation.md        # 第 6 步  评测报告
 │   └── 07_delivery.md          # 第 7 步  复盘
 ├── scripts/
-│   ├── schema.sql              # 第 3 步  建表 DDL
-│   ├── seed.sql                # 第 3 步  测试数据
-│   └── init_db.py              # 第 3 步  一条命令重建示例库
+│   ├── schema.sql              # ✅ 第 3 步  建表 DDL
+│   ├── seed.sql                # ✅ 第 3 步  测试数据 + setval
+│   ├── readonly_role.sql       # ✅ 第 3 步  只读角色（NFR-2）
+│   ├── init_db.py              # ✅ 第 3 步  一条命令重建示例库
+│   ├── smoke_test.py           # ✅ 第 3 步  双连接冒烟
+│   ├── llm_smoke.py            # ✅ 5.0    LLM 连通性
+│   ├── tool_call_probe.py      # ✅ 5.1    bind_tools 探针
+│   ├── db_probe.py             # ✅ 5.2    db.py 回归
+│   └── agent_probe.py          # ✅ 5.4    D-1 / D-6 / 多轮冒烟
 ├── src/
 │   └── data_qa_agent/
 │       ├── __init__.py         # ✅ 第 2 步  包标记 + 版本号
-│       ├── config.py           # 第 3 步  pydantic-settings 配置层
-│       ├── logging_conf.py     # 第 5 步  结构化日志（横切）
-│       ├── db.py               # 第 5 步  数据访问层：连接 + 只读执行 + SQL 校验
-│       ├── tools.py            # 第 5 步  能力层：3 个 @tool
-│       ├── prompts.py          # 第 5 步  编排层：Prompt 模板（含 PG 方言声明）
-│       ├── llm.py              # 第 5 步  模型层：ChatOpenAI 工厂
-│       ├── agent.py            # 第 5 步  编排层：工具调用循环
-│       └── cli.py              # 第 5 步  交互层：命令行入口
+│       ├── config.py           # ✅ 第 3 步  pydantic-settings 配置层
+│       ├── llm.py              # ✅ 5.1   模型层：ChatOpenAI 工厂 get_llm()
+│       ├── db.py               # ✅ 5.2   数据层：只读白名单 + no_data 信号
+│       ├── tools.py            # ✅ 5.3   能力层：1 个 @tool query_database
+│       ├── prompts.py          # ✅ 5.4   提示层：表结构 + 六条行为规则
+│       ├── agent.py            # ✅ 5.4   编排层：create_agent + MemorySaver
+│       ├── cli.py              # 5.5   交互层：命令行入口（待实现）
+│       └── logging_conf.py     # 暂缓   结构化日志（FR-6，第 6/8 步）
 ├── tests/
 │   ├── __init__.py             # ✅ 第 2 步
 │   ├── conftest.py             # 第 6 步  Mock LLM / Mock DB fixture
@@ -56,7 +62,7 @@
 │   │   └── test_agent.py       # 第 6 步
 │   └── integration/
 │       ├── __init__.py         # ✅ 第 2 步
-│       └── test_scenarios.py   # 第 6 步  D-1 ~ D-5 场景
+│       └── test_scenarios.py   # 第 6 步  D-1 ~ D-6 场景
 └── api/                        # 第 8 步（可选）FastAPI 服务化时再建
 ```
 
@@ -67,13 +73,13 @@
 | 文件 | 层 | 唯一职责 | 明确不负责 |
 |---|---|---|---|
 | `config.py` | 横切 | 读取并校验 `.env`，对外只暴露一个 `settings` 对象 | 不连数据库、不调模型 |
-| `db.py` | 数据层 | 建连接、校验 SQL 只读、执行并返回行 | 不认识「Agent」「工具」「提示词」 |
-| `tools.py` | 能力层 | 把 `db.py` 的能力包装成 LangChain 的 `@tool` | 不写 SQL 生成逻辑、不调 LLM |
-| `prompts.py` | 编排层 | 存放提示词模板与 PG 方言约束 | 不发请求 |
-| `llm.py` | 模型层 | 创建并返回 `ChatOpenAI` 实例 | 不含业务提示词 |
-| `agent.py` | 编排层 | 用 `create_agent` 组装「提问 → 工具循环 → 结论」，挂 middleware 做只读护栏与耗时记录 | 不直接写连接字符串 |
-| `cli.py` | 交互层 | 读用户输入、打印结果 | 不含任何业务逻辑 |
-| `logging_conf.py` | 横切 | 统一日志格式与耗时记录 | 不改业务结果 |
+| `llm.py` | 模型层 | `get_llm()` 工厂，返回配置好的 `ChatOpenAI`（DeepSeek） | 不含业务提示词、不做模块级实例化 |
+| `db.py` | 数据层 | 连接、`validate_readonly` 只读白名单、执行、返回 `QueryResult`（含 `no_data` 信号） | 不认识「Agent」「工具」「提示词」 |
+| `tools.py` | 能力层 | 唯一 `@tool query_database`：调 `run_query`、归一化 `Decimal`/`date`、透传 `no_data`、把 `UnsafeSQLError` 翻成 `rejected` | 不生成 SQL、不调 LLM、不透露白名单细节 |
+| `prompts.py` | 提示层 | `DB_SCHEMA`（三表结构 + 口径）+ `RULES`（六条行为规则，含 FR-7 策略 C）+ `SYSTEM_PROMPT` | 不发请求、不组装 Agent |
+| `agent.py` | 编排层 | `build_agent()` 工厂：`create_agent(model, tools, system_prompt, checkpointer=MemorySaver())`，闭环工具调用四步 | 不写连接串、不做 SQL 校验（护栏在 `db.py`） |
+| `cli.py` | 交互层 | 读用户输入、打印结果（5.5 待实现） | 不含任何业务逻辑 |
+| `logging_conf.py` | 横切 | 统一日志格式与耗时记录 | **暂未实现**，FR-6 留到第 6/8 步 |
 
 ## 4. 依赖方向（硬规则）
 
@@ -81,10 +87,10 @@
 
 ```
 cli.py  →  agent.py  →  tools.py  →  db.py  →  PostgreSQL 16
-              ↓            ↓            ↓
-          llm.py       prompts.py   （无更下层依赖）
-              ↓            ↓
-          config.py ←── 所有层都可以 import（横切）
+             │  │         │            │
+             │  │         └────────────┴──→ config.py（横切，所有层可 import）
+             ├─→ llm.py
+             └─→ prompts.py
 ```
 
 | 允许 | 禁止 |
@@ -107,6 +113,7 @@ cli.py  →  agent.py  →  tools.py  →  db.py  →  PostgreSQL 16
 | **文档按步骤编号 `01_` `02_`** | 与 8 步路线一一对应，复盘时能按时间顺序读 |
 | **不引入 ORM** | psycopg3 直连，你能看见每一行 SQL 是怎么发出去的；符合「一点点敲、逐行理解」 |
 | **本步不创建 `api/`** | 服务化是第 8 步可选项，提前建空目录只会干扰主线 |
+| **5.4 暂不上自定义 middleware** | 只读护栏已在 `db.validate_readonly` 落地，更靠近执行点、更可靠；`before_model` / `after_model` 属进阶主题，耗时记录随 FR-6 留到第 6/8 步 |
 
 ## 6. 一次问答的数据流（对照目录读一遍）
 
@@ -114,24 +121,26 @@ cli.py  →  agent.py  →  tools.py  →  db.py  →  PostgreSQL 16
 |---|---|---|
 | 1 | `cli.py` | 读入「2024 年各品类销售额是多少？」 |
 | 2 | `config.py` | 提供 `DEEPSEEK_*` 与 `DB_DSN` |
-| 3 | `llm.py` + `prompts.py` | 建模型实例，拼出「PG 16 方言 + 表结构」的提示词 |
-| 4 | `agent.py` | 模型决定调用工具，进入工具循环 |
-| 5 | `tools.py` | 先查表结构，再提交生成的 SELECT |
-| 6 | `db.py` | 校验只读 → 用只读角色执行 → 返回行 |
-| 7 | `agent.py` | 把行结果交回模型，生成中文结论 |
-| 8 | `cli.py` + `logging_conf.py` | 打印答案，记录 SQL / 耗时 / token |
+| 3 | `llm.py` + `prompts.py` | `get_llm()` 建模型，`SYSTEM_PROMPT`（表结构 + 六条规则）注入 `create_agent` |
+| 4 | `agent.py` | 模型输出 `tool_calls`，进入工具调用四步循环 |
+| 5 | `tools.py` | `query_database(sql)` 接收生成的 SELECT，转交 `run_query`；`Decimal`/`date` 归一化后返回 JSON |
+| 6 | `db.py` | `validate_readonly` 校验 → 只读角色执行 → 0 行则标 `no_data` |
+| 7 | `agent.py` | `ToolMessage` 回填 rows → 模型基于 rows 生成中文结论；`no_data` 则按 FR-7 拒答 + 追问 |
+| 8 | `cli.py` | 打印答案（5.5 实现）；结构化日志 `logging_conf.py` 暂缓，FR-6 留到第 6/8 步 |
 
 ## 7. 需求 → 模块映射（保证没漏需求）
 
 | 需求 | 落到哪里 |
 |---|---|
 | FR-1 四段链路可独立测试 | `db.py` / `tools.py` / `agent.py` 三段各自可测 |
-| FR-2 三个只读工具 | `tools.py` |
+| FR-2 只读工具（实现收敛为 1 个） | `tools.py` 的 `query_database`；表结构改由 `prompts.py` 注入 |
+| FR-3 多轮会话记忆 | `agent.py` 的 `MemorySaver` + `thread_id`（5.4 已验 `history_len` 4→8→12） |
 | FR-4 一键重建示例库 | `scripts/schema.sql` + `seed.sql` + `init_db.py` |
-| FR-5 PG 方言声明 | `prompts.py` |
-| FR-6 结构化日志 | `logging_conf.py` |
-| NFR-1 只读白名单 | `db.py` |
-| NFR-2 只读角色 | `scripts/schema.sql` 的 GRANT 语句 |
+| FR-5 表结构与 PG 方言注入 | `prompts.py` 的 `DB_SCHEMA` + 规则 2 |
+| FR-6 结构化日志 | `logging_conf.py`（**暂缓**，第 6/8 步） |
+| FR-7 诚实边界 | `db.py` 的 `no_data` 信号 + `tools.py` 透传 + `prompts.py` 规则 3（策略 C） |
+| NFR-1 只读白名单 | `db.py` 的 `validate_readonly` |
+| NFR-2 只读角色 | `scripts/readonly_role.sql` |
 | NFR-3 Mock 测试 | `tests/conftest.py` 替换 `db.py` |
 | US-4/US-5 换模型换库不改代码 | `config.py` + 依赖单向 |
 
@@ -196,3 +205,19 @@ PyCharm 内置终端在 Windows 上默认使用 PowerShell / cmd.exe，不认识
 ### 备选：纯图形界面（不敲任何命令）
 
 PyCharm 左侧 Project 树 → 右键项目根 → `New → Directory`，依次建 `src` / `src/data_qa_agent` / `tests` / `tests/unit` / `tests/integration` / `scripts`；再右键各目录 → `New → Python File` 建 `__init__.py`。目录这种一次性操作用 GUI 完全不丢人，本步重点是理解分层，不是记命令。
+
+## 附二：实现偏差与修订记录（2026-12-02，5.4 收口）
+
+设计蓝图是「先定的边界」，实现是「后长出来的事实」。两者不一致时**改文档、并在这里留痕**，而不是让文档继续骗人。本次 v0.2 校正如下：
+
+| 蓝图（v0.1） | 真实实现（v0.2） | 原因 |
+|---|---|---|
+| `agent.py` 挂 middleware 做只读护栏与耗时记录 | 5.4 **暂不上自定义 middleware**；只读护栏落在 `db.validate_readonly`，耗时记录随 FR-6 顺延 | 护栏更靠近 SQL 执行点更可靠；`before_model`/`after_model` 属进阶主题，留第 6/8 步单独讲 |
+| `tools.py` 提供 3 个 `@tool`（schema / SELECT / 格式化） | 收敛为 **1 个** `query_database` | 表结构改由 `SYSTEM_PROMPT` 注入，省掉一次「先查表结构」的工具往返；结果格式化在工具内一次完成 |
+| `prompts.py` 标为「编排层」 | 实为**提示层**，被 `agent.py` import | 纠正依赖方向：它不发请求、不组装 Agent |
+| `logging_conf.py` 列在第 5 步 | **暂未创建** | 5.x 先跑通主链路，FR-6 顺延到第 6/8 步 |
+| NFR-2 只读角色指向 `scripts/schema.sql` | 实际在 `scripts/readonly_role.sql` | 修正文件路径 |
+| `cli.py` / `tests/` 全部列在第 5/6 步 | `cli.py` 5.5 待实现，`tests/` 第 6 步 | 进度标注，避免误读为「已完成」 |
+| 目录蓝图 scripts 只有 3 个文件 | 补齐 `readonly_role.sql`、`smoke_test.py` 与 4 个 probe 脚本 | 目录随步骤生长，收口时同步 |
+
+> 本次同步与第 5 步代码一起提交，commit 类型为 `docs` + `feat`。第 6 步写评测报告时，以本文件的模块职责表为准。
