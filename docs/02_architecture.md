@@ -2,10 +2,10 @@
 
 | 项目 | 内容 |
 |---|---|
-| 版本 | v0.2（2026-12-02 按 5.4 真实实现校正） |
-| 日期 | 2026-11-25 初稿 / 2026-12-02 修订 |
+| 版本 | v0.3（2026-12-02 按 5.5 收口校正） |
+| 日期 | 2026-11-25 初稿 / 2026-12-02 两次修订 |
 | 状态 | 第 1–5 步已落地；蓝图与实现差异见文末「附二」 |
-| 上游 | `docs/01_requirements.md` v0.5 |
+| 上游 | `docs/01_requirements.md` v0.6 |
 
 ## 1. 本步目标
 
@@ -22,11 +22,11 @@
 ├── .env.example                # ✅ 第 3 步  配置键名模板，无真实值
 ├── .env                        # ✅ 第 3 步  本地真实配置（.gitignore 排除）
 ├── .gitignore                  # ✅ 第 4 步
-├── README.md                   # ✅ 第 4 步建骨架，第 7 步补全
+├── README.md                   # ✅ 第 4 步建骨架 / 5.5 收口更新为「已可运行」
 ├── CHANGELOG.md                # 第 7 步
 ├── docs/
-│   ├── 01_requirements.md      # ✅ 第 1 步（v0.5）
-│   ├── 02_architecture.md      # ✅ 第 2 步（v0.2 已校正）
+│   ├── 01_requirements.md      # ✅ 第 1 步（v0.6）
+│   ├── 02_architecture.md      # ✅ 第 2 步（v0.3 已校正）
 │   ├── 03_setup.md             # ✅ 第 3 步  环境搭建记录
 │   ├── 04_contributing.md      # 计划中（第 4 步未产出）
 │   ├── 06_evaluation.md        # 第 6 步  评测报告
@@ -48,9 +48,9 @@
 │       ├── llm.py              # ✅ 5.1   模型层：ChatOpenAI 工厂 get_llm()
 │       ├── db.py               # ✅ 5.2   数据层：只读白名单 + no_data 信号
 │       ├── tools.py            # ✅ 5.3   能力层：1 个 @tool query_database
-│       ├── prompts.py          # ✅ 5.4   提示层：表结构 + 六条行为规则
+│       ├── prompts.py          # ✅ 5.4   提示层：表结构 + 七条行为规则
 │       ├── agent.py            # ✅ 5.4   编排层：create_agent + MemorySaver
-│       ├── cli.py              # 5.5   交互层：命令行入口（待实现）
+│       ├── cli.py              # ✅ 5.5   交互层：命令行 REPL（exit 退出）
 │       └── logging_conf.py     # 暂缓   结构化日志（FR-6，第 6/8 步）
 ├── tests/
 │   ├── __init__.py             # ✅ 第 2 步
@@ -62,7 +62,7 @@
 │   │   └── test_agent.py       # 第 6 步
 │   └── integration/
 │       ├── __init__.py         # ✅ 第 2 步
-│       └── test_scenarios.py   # 第 6 步  D-1 ~ D-6 场景
+│       └── test_scenarios.py   # 第 6 步  D-1 ~ D-6 + E-1 ~ E-5 场景
 └── api/                        # 第 8 步（可选）FastAPI 服务化时再建
 ```
 
@@ -73,12 +73,12 @@
 | 文件 | 层 | 唯一职责 | 明确不负责 |
 |---|---|---|---|
 | `config.py` | 横切 | 读取并校验 `.env`，对外只暴露一个 `settings` 对象 | 不连数据库、不调模型 |
-| `llm.py` | 模型层 | `get_llm()` 工厂，返回配置好的 `ChatOpenAI`（DeepSeek） | 不含业务提示词、不做模块级实例化 |
-| `db.py` | 数据层 | 连接、`validate_readonly` 只读白名单、执行、返回 `QueryResult`（含 `no_data` 信号） | 不认识「Agent」「工具」「提示词」 |
-| `tools.py` | 能力层 | 唯一 `@tool query_database`：调 `run_query`、归一化 `Decimal`/`date`、透传 `no_data`、把 `UnsafeSQLError` 翻成 `rejected` | 不生成 SQL、不调 LLM、不透露白名单细节 |
-| `prompts.py` | 提示层 | `DB_SCHEMA`（三表结构 + 口径）+ `RULES`（六条行为规则，含 FR-7 策略 C）+ `SYSTEM_PROMPT` | 不发请求、不组装 Agent |
+| `llm.py` | 模型层 | `get_llm()` 工厂，返回配置好的 `ChatOpenAI`（DeepSeek，`timeout=30`） | 不含业务提示词、不做模块级实例化 |
+| `db.py` | 数据层 | 连接（`connect_timeout=3`）、`validate_readonly` 只读白名单、执行、返回 `QueryResult`（含 `no_data` 信号） | 不认识「Agent」「工具」「提示词」 |
+| `tools.py` | 能力层 | 唯一 `@tool query_database`：调 `run_query`、归一化 `Decimal`/`date`、透传 `no_data`、把 `UnsafeSQLError` 翻成 `rejected`、其他异常翻成 `error`（保证 `ToolMessage` 永远存在） | 不生成 SQL、不调 LLM、不透露白名单细节与 DSN |
+| `prompts.py` | 提示层 | `DB_SCHEMA`（三表结构 + 口径）+ `RULES`（七条行为规则，含 FR-7 策略 C 与 `status=error` 处理）+ `SYSTEM_PROMPT` | 不发请求、不组装 Agent |
 | `agent.py` | 编排层 | `build_agent()` 工厂：`create_agent(model, tools, system_prompt, checkpointer=MemorySaver())`，闭环工具调用四步 | 不写连接串、不做 SQL 校验（护栏在 `db.py`） |
-| `cli.py` | 交互层 | 读用户输入、打印结果（5.5 待实现） | 不含任何业务逻辑 |
+| `cli.py` | 交互层 | REPL 循环、按 `thread_id` 复用会话、`exit` / `Ctrl+C` 退出、异常时明确报错且不给结论 | 不含任何业务逻辑 |
 | `logging_conf.py` | 横切 | 统一日志格式与耗时记录 | **暂未实现**，FR-6 留到第 6/8 步 |
 
 ## 4. 依赖方向（硬规则）
@@ -114,6 +114,7 @@ cli.py  →  agent.py  →  tools.py  →  db.py  →  PostgreSQL 16
 | **不引入 ORM** | psycopg3 直连，你能看见每一行 SQL 是怎么发出去的；符合「一点点敲、逐行理解」 |
 | **本步不创建 `api/`** | 服务化是第 8 步可选项，提前建空目录只会干扰主线 |
 | **5.4 暂不上自定义 middleware** | 只读护栏已在 `db.validate_readonly` 落地，更靠近执行点、更可靠；`before_model` / `after_model` 属进阶主题，耗时记录随 FR-6 留到第 6/8 步 |
+| **工具异常必须在工具边界收口** | 5.5 实测：异常冒泡会留下「有 `tool_calls`、无 `ToolMessage`」的孤儿消息污染 checkpointer，之后每轮请求都被 LLM 以 400 拒绝。翻译成 `status=error` 后状态永远完整 |
 
 ## 6. 一次问答的数据流（对照目录读一遍）
 
@@ -121,12 +122,12 @@ cli.py  →  agent.py  →  tools.py  →  db.py  →  PostgreSQL 16
 |---|---|---|
 | 1 | `cli.py` | 读入「2024 年各品类销售额是多少？」 |
 | 2 | `config.py` | 提供 `DEEPSEEK_*` 与 `DB_DSN` |
-| 3 | `llm.py` + `prompts.py` | `get_llm()` 建模型，`SYSTEM_PROMPT`（表结构 + 六条规则）注入 `create_agent` |
+| 3 | `llm.py` + `prompts.py` | `get_llm()` 建模型，`SYSTEM_PROMPT`（表结构 + 七条规则）注入 `create_agent` |
 | 4 | `agent.py` | 模型输出 `tool_calls`，进入工具调用四步循环 |
-| 5 | `tools.py` | `query_database(sql)` 接收生成的 SELECT，转交 `run_query`；`Decimal`/`date` 归一化后返回 JSON |
+| 5 | `tools.py` | `query_database(sql)` 接收生成的 SELECT，转交 `run_query`；`Decimal`/`date` 归一化后返回 JSON；异常统一转成 `status=error` |
 | 6 | `db.py` | `validate_readonly` 校验 → 只读角色执行 → 0 行则标 `no_data` |
-| 7 | `agent.py` | `ToolMessage` 回填 rows → 模型基于 rows 生成中文结论；`no_data` 则按 FR-7 拒答 + 追问 |
-| 8 | `cli.py` | 打印答案（5.5 实现）；结构化日志 `logging_conf.py` 暂缓，FR-6 留到第 6/8 步 |
+| 7 | `agent.py` | `ToolMessage` 回填 rows → 模型基于 rows 生成中文结论；`no_data` / `error` 则按 FR-7 拒答 + 追问 |
+| 8 | `cli.py` | 打印答案；异常路径只报错不给结论。结构化日志 `logging_conf.py` 暂缓，FR-6 留到第 6/8 步 |
 
 ## 7. 需求 → 模块映射（保证没漏需求）
 
@@ -138,10 +139,11 @@ cli.py  →  agent.py  →  tools.py  →  db.py  →  PostgreSQL 16
 | FR-4 一键重建示例库 | `scripts/schema.sql` + `seed.sql` + `init_db.py` |
 | FR-5 表结构与 PG 方言注入 | `prompts.py` 的 `DB_SCHEMA` + 规则 2 |
 | FR-6 结构化日志 | `logging_conf.py`（**暂缓**，第 6/8 步） |
-| FR-7 诚实边界 | `db.py` 的 `no_data` 信号 + `tools.py` 透传 + `prompts.py` 规则 3（策略 C） |
+| FR-7 诚实边界 | `db.py` 的 `no_data` 信号 + `tools.py` 透传 / `error` 兜底 + `prompts.py` 规则 3 / 7 |
 | NFR-1 只读白名单 | `db.py` 的 `validate_readonly` |
 | NFR-2 只读角色 | `scripts/readonly_role.sql` |
 | NFR-3 Mock 测试 | `tests/conftest.py` 替换 `db.py` |
+| US-6 异常不编数值 | `tools.py` 的 `status=error` + `prompts.py` 规则 7 + `cli.py` 兜底报错 |
 | US-4/US-5 换模型换库不改代码 | `config.py` + 依赖单向 |
 
 ## 8. 第 2 步验证清单（门禁）
@@ -206,18 +208,19 @@ PyCharm 内置终端在 Windows 上默认使用 PowerShell / cmd.exe，不认识
 
 PyCharm 左侧 Project 树 → 右键项目根 → `New → Directory`，依次建 `src` / `src/data_qa_agent` / `tests` / `tests/unit` / `tests/integration` / `scripts`；再右键各目录 → `New → Python File` 建 `__init__.py`。目录这种一次性操作用 GUI 完全不丢人，本步重点是理解分层，不是记命令。
 
-## 附二：实现偏差与修订记录（2026-12-02，5.4 收口）
+## 附二：实现偏差与修订记录（2026-12-02，5.5 收口）
 
-设计蓝图是「先定的边界」，实现是「后长出来的事实」。两者不一致时**改文档、并在这里留痕**，而不是让文档继续骗人。本次 v0.2 校正如下：
+设计蓝图是「先定的边界」，实现是「后长出来的事实」。两者不一致时**改文档、并在这里留痕**，而不是让文档继续骗人。本次 v0.3 校正如下：
 
-| 蓝图（v0.1） | 真实实现（v0.2） | 原因 |
+| 蓝图（v0.1） | 真实实现（v0.3） | 原因 |
 |---|---|---|
 | `agent.py` 挂 middleware 做只读护栏与耗时记录 | 5.4 **暂不上自定义 middleware**；只读护栏落在 `db.validate_readonly`，耗时记录随 FR-6 顺延 | 护栏更靠近 SQL 执行点更可靠；`before_model`/`after_model` 属进阶主题，留第 6/8 步单独讲 |
 | `tools.py` 提供 3 个 `@tool`（schema / SELECT / 格式化） | 收敛为 **1 个** `query_database` | 表结构改由 `SYSTEM_PROMPT` 注入，省掉一次「先查表结构」的工具往返；结果格式化在工具内一次完成 |
 | `prompts.py` 标为「编排层」 | 实为**提示层**，被 `agent.py` import | 纠正依赖方向：它不发请求、不组装 Agent |
 | `logging_conf.py` 列在第 5 步 | **暂未创建** | 5.x 先跑通主链路，FR-6 顺延到第 6/8 步 |
 | NFR-2 只读角色指向 `scripts/schema.sql` | 实际在 `scripts/readonly_role.sql` | 修正文件路径 |
-| `cli.py` / `tests/` 全部列在第 5/6 步 | `cli.py` 5.5 待实现，`tests/` 第 6 步 | 进度标注，避免误读为「已完成」 |
+| `cli.py` / `tests/` 全部列在第 5/6 步 | `cli.py` 已于 5.5 实现，`tests/` 第 6 步 | 进度标注；5.5 收口时补上工具异常兜底与 3 秒连接超时 |
 | 目录蓝图 scripts 只有 3 个文件 | 补齐 `readonly_role.sql`、`smoke_test.py` 与 4 个 probe 脚本 | 目录随步骤生长，收口时同步 |
+| 蓝图未涉及：工具异常如何收口 | 5.5 断库实测发现异常冒泡会留下**孤儿 `tool_calls`**（无配对 `ToolMessage`），污染 checkpointer，之后每轮被 LLM 以 400 拒绝 | 方案 A 修复：`tools.py` 兜成 `status=error` 保证配对；`db.py` 加 `connect_timeout=3` 让失败 3 秒内返回；`prompts.py` 规则 7 禁止编数值与虚构「连接已恢复」 |
 
-> 本次同步与第 5 步代码一起提交，commit 类型为 `docs` + `feat`。第 6 步写评测报告时，以本文件的模块职责表为准。
+> 第 5 步整步收口后，第 6 步写评测报告时以本文件的模块职责表与 `01_requirements.md` 7.1 节的 E-1 ~ E-5 为准。

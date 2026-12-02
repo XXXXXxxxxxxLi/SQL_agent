@@ -40,7 +40,7 @@ def validate_readonly(sql:str)->None:
 def run_query(sql: str) -> QueryResult:
     """执行只读 SQL；空结果标记 no_data，供编排层判断是否拒答。"""
     validate_readonly(sql)
-    with psycopg.connect(settings.db_dsn) as conn:
+    with psycopg.connect(settings.db_dsn, connect_timeout=3) as conn:
         with conn.cursor() as cur:
             cur.execute(sql)
             columns = [c.name for c in cur.description]

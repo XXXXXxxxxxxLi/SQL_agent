@@ -34,6 +34,12 @@ def query_database(sql:str) -> str:
             {"status": "rejected", "reason": "只允许单条只读 SELECT / WITH 查询，请重写 SQL"},
             ensure_ascii=False,
         )
+    except Exception as exc:
+        return json.dumps(
+            {"status": "error", "error_type": type(exc).__name__,
+             "reason": "数据库暂时不可用，本次没有取到任何数据"},
+            ensure_ascii=False,
+        )
     payload = {
         "status": result.status,
         "columns": result.columns,
