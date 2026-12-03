@@ -3,9 +3,11 @@
 中文自然语言 → 生成 SQL → 查询 PostgreSQL → 基于真实结果生成中文结论的**只读数据问答 Agent**。
 
 > **当前状态（请先读这一段）**
-> 项目已完成需求分析、结构设计、环境配置、版本管理与模块化开发（第 1–5 步）。
+> 项目已完成需求分析、结构设计、环境配置、版本管理、模块化开发与测试评测（第 1–6 步）。
 > **Agent 已可运行**：命令行入口 `cli.py` 支持连续提问、多轮上下文，以及数据不足时诚实拒答。
-> 尚未完成：测试评测（第 6 步）、文档交付与 CHANGELOG（第 7 步）、可选服务化（第 8 步）。
+> **测试与评测已落地**：`tests/unit/` 的 38 个离线单测全绿（`db` / `tools` / `prompts` 覆盖率 100%）；
+> `scripts/eval_agent.py` 可复跑 D-1~D-6 与 E-1~E-5 评测集并生成 `docs/04_evaluation.md`。
+> 尚未完成：文档交付与 CHANGELOG（第 7 步）、可选服务化（第 8 步）。
 > 本文件随实现持续更新。
 
 ## 技术栈
@@ -16,7 +18,8 @@
 | Agent 框架 | LangChain 1.x：`create_agent` + `MemorySaver` checkpointer，底层 LangGraph |
 | 数据库 | PostgreSQL 16（Docker Compose 本地部署） |
 | 驱动 / 配置 | psycopg 3 / pydantic-settings |
-| 测试（第 6 步） | pytest + Mock LLM / Mock 数据库（规划中） |
+| 测试（第 6 步） | pytest + `monkeypatch` 离线 Mock 数据库（38 passed，三个模块 100% 覆盖） |
+| 评测（第 6 步） | `scripts/eval_agent.py`：真 Agent 复跑评测集 + 独立 SQL 黄金答案交叉核对 |
 | 运行环境 | Python ≥ 3.12；Windows 11 + PyCharm（PowerShell） |
 
 ## 目录结构
@@ -24,9 +27,9 @@
 | 路径 | 职责 |
 |---|---|
 | `src/data_qa_agent/` | 包源码：`config` / `llm` / `db` / `tools` / `prompts` / `agent` / `cli` |
-| `scripts/` | `schema.sql`、`seed.sql`、`readonly_role.sql`、`init_db.py`、`smoke_test.py` 及 4 个探针脚本 |
-| `docs/` | 需求、架构、环境配置三份文档 |
-| `tests/` | `unit` / `integration` 占位（第 6 步填充） |
+| `scripts/` | `schema.sql`、`seed.sql`、`readonly_role.sql`、`init_db.py`、`smoke_test.py`、4 个探针脚本、`eval_agent.py`（评测） |
+| `docs/` | 需求、架构、环境配置、评测报告四份文档 |
+| `tests/` | `conftest.py` 假连接夹具 + `unit/` 三个测试文件（38 例）；`integration/` 保留占位 |
 | `docker-compose.yml` | PostgreSQL 16 容器（含 healthcheck 与卷持久化） |
 | `.env.example` | 配置模板；真实 `.env` 不入库 |
 
@@ -48,6 +51,10 @@ docker compose exec -T db psql -U agent_admin -d agent_bi -f /scripts/readonly_r
 .\.venv\Scripts\python.exe scripts/smoke_test.py   # 双连接冒烟
 
 .\.venv\Scripts\python.exe -m data_qa_agent.cli     # 启动交互式问答（输入 exit 退出）
+
+# 第 6 步：离线单测（不连库、不花 API）与可复跑评测（需 Docker 在线、真调 LLM）
+.\.venv\Scripts\python.exe -m pytest tests/unit/ -q
+.\.venv\Scripts\python.exe scripts/eval_agent.py    # 生成 docs/04_evaluation.md
 ```
 
 冒烟预期三行 `[OK]`：只读连接可查询、只读连接写入被拒、管理连接 `current_user = agent_admin`。
@@ -86,8 +93,8 @@ Agent > 2023 年各品类销售额：电子产品 1444.00，家居 447.00，图�
 | 3 | 环境配置（Docker + PG16 + 配置层） | 完成 |
 | 4 | Git 版本管理、首次提交、GitHub | 完成 |
 | 5 | 模块化开发：`llm` / `db` / `tools` / `prompts` / `agent` / `cli` | **完成** |
-| 6 | pytest 单测与集成测试、评测集 D-1~D-6 + E-1~E-5 | **下一步** |
-| 7 | 文档交付与 CHANGELOG | 待办 |
+| 6 | pytest 单测（38 passed）、评测集 D-1~D-6 + E-1~E-5、`docs/04_evaluation.md` 报告 | **完成** |
+| 7 | 文档交付与 CHANGELOG | **下一步** |
 | 8 | 可选：FastAPI 服务化、结构化日志 | 待办 |
 
 ## 文档
@@ -95,3 +102,4 @@ Agent > 2023 年各品类销售额：电子产品 1444.00，家居 447.00，图�
 - `docs/01_requirements.md` — 需求、FR/NFR、验收基准与第 6 步评测观察项
 - `docs/02_architecture.md` — 目录蓝图、模块职责、依赖方向与实现偏差修订记录
 - `docs/03_setup.md` — 环境配置逐步执行记录
+- `docs/04_evaluation.md` — 第 6 步评测报告：黄金基线、逐题结果、只读基线与人工观察项
