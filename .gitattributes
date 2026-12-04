@@ -1,0 +1,35 @@
+# 设计思路：把「行尾与文本判定」写进仓库，跟仓库走，而不是靠每个人本机的 git config。
+# 规则从通用到特例，后面覆盖前面；每行 = 匹配模式 + 属性。
+
+# ① 默认：Git 自动判断文本文件；入库统一规范化为 LF。
+#    不写 eol=lf，是为了让工作区仍由各人 core.autocrlf 决定（Windows 保持 CRLF），
+#    避免为了「统一」反过来改动每人本地已有的文件。
+* text=auto
+
+# ② 显式声明为文本：防止新增的这类文件被 text=auto 误判，也让 diff 可读。
+*.md           text
+*.py           text
+*.sql          text
+*.toml         text
+*.yml          text
+*.yaml         text
+*.json         text
+*.txt          text
+LICENSE        text
+.gitignore     text
+.env.example   text
+.gitattributes text
+
+# ③ Windows 脚本：入库仍是 LF，但检出强制 CRLF，否则 cmd / PowerShell 可能不认。
+*.ps1  text eol=crlf
+*.bat  text eol=crlf
+*.cmd  text eol=crlf
+
+# ④ 二进制：禁止任何换行转换与文本化 diff，防止文件被改坏。
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.gif  binary
+*.ico  binary
+*.pdf  binary
+*.zip  binary

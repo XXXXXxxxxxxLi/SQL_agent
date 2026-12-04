@@ -3,12 +3,13 @@
 中文自然语言 → 生成 SQL → 查询 PostgreSQL → 基于真实结果生成中文结论的**只读数据问答 Agent**。
 
 > **当前状态（请先读这一段）**
-> 项目已完成需求分析、结构设计、环境配置、版本管理、模块化开发与测试评测（第 1–6 步）。
+> 项目已完成第 1–7 步：需求分析、结构设计、环境配置、版本管理、模块化开发、测试评测与**文档交付**。
 > **Agent 已可运行**：命令行入口 `cli.py` 支持连续提问、多轮上下文，以及数据不足时诚实拒答。
 > **测试与评测已落地**：`tests/unit/` 的 38 个离线单测全绿（`db` / `tools` / `prompts` 覆盖率 100%）；
 > `scripts/eval_agent.py` 可复跑 D-1~D-6 与 E-1~E-5 评测集并生成 `docs/04_evaluation.md`。
-> 尚未完成：文档交付与 CHANGELOG（第 7 步）、可选服务化（第 8 步）。
-> 本文件随实现持续更新。
+> **交付包齐备**：`CHANGELOG.md`、`docs/05_handover.md`（交接手册）、`LICENSE`（MIT）、`.gitattributes`（行尾治理）。
+> 仅剩可选项：FastAPI 服务化与结构化日志（第 8 步），**不影响当前使用**。
+> 接手维护请先读 `docs/05_handover.md`。本文件随实现持续更新。
 
 ## 技术栈
 
@@ -28,8 +29,10 @@
 |---|---|
 | `src/data_qa_agent/` | 包源码：`config` / `llm` / `db` / `tools` / `prompts` / `agent` / `cli` |
 | `scripts/` | `schema.sql`、`seed.sql`、`readonly_role.sql`、`init_db.py`、`smoke_test.py`、4 个探针脚本、`eval_agent.py`（评测） |
-| `docs/` | 需求、架构、环境配置、评测报告四份文档 |
+| `docs/` | 需求、架构、环境配置、评测报告、交接手册五份文档 |
 | `tests/` | `conftest.py` 假连接夹具 + `unit/` 三个测试文件（38 例）；`integration/` 保留占位 |
+| `CHANGELOG.md` | 按版本记录能力净变化（策展，非 `git log` 复制） |
+| `LICENSE` / `.gitattributes` | MIT 许可证 / Git 行尾与文本判定规则 |
 | `docker-compose.yml` | PostgreSQL 16 容器（含 healthcheck 与卷持久化） |
 | `.env.example` | 配置模板；真实 `.env` 不入库 |
 
@@ -94,7 +97,7 @@ Agent > 2023 年各品类销售额：电子产品 1444.00，家居 447.00，图�
 | 4 | Git 版本管理、首次提交、GitHub | 完成 |
 | 5 | 模块化开发：`llm` / `db` / `tools` / `prompts` / `agent` / `cli` | **完成** |
 | 6 | pytest 单测（38 passed）、评测集 D-1~D-6 + E-1~E-5、`docs/04_evaluation.md` 报告 | **完成** |
-| 7 | 文档交付与 CHANGELOG | **下一步** |
+| 7 | 文档交付：CHANGELOG、文档一致性体检、交接手册、`.gitattributes`、LICENSE | **完成** |
 | 8 | 可选：FastAPI 服务化、结构化日志 | 待办 |
 
 ## 文档
@@ -103,3 +106,27 @@ Agent > 2023 年各品类销售额：电子产品 1444.00，家居 447.00，图�
 - `docs/02_architecture.md` — 目录蓝图、模块职责、依赖方向与实现偏差修订记录
 - `docs/03_setup.md` — 环境配置逐步执行记录
 - `docs/04_evaluation.md` — 第 6 步评测报告：黄金基线、逐题结果、只读基线与人工观察项
+
+- `docs/05_handover.md` — **交付 / 交接手册**：系统边界、隐性耦合同步清单、已知边界、故障定位
+- `CHANGELOG.md` — `0.1.0` 的 Added / Changed / Fixed（按「接手者会不会做不同决定」策展）
+
+## 交付与接手
+
+本项目已完成第 1–7 步，交付包里每个文件服务不同的读者：
+
+| 文件 | 给谁看 | 回答什么问题 |
+|---|---|---|
+| `README.md` | 第一次拿到仓库的人 | 怎么在 5 分钟内跑起来 |
+| `docs/05_handover.md` | **接手维护的人** | 边界在哪、改一处要连带改哪些、出事先查哪 |
+| `docs/01_requirements.md` | 想知道「为什么做成这样」的人 | 需求、FR/NFR、验收基准 |
+| `docs/02_architecture.md` | 想改结构的人 | 模块职责、依赖方向、蓝图与实现的偏差留痕 |
+| `docs/03_setup.md` | 复现环境的人 | 第 3 步逐段执行记录与踩坑 |
+| `docs/04_evaluation.md` | 评估质量的人 | 评测怎么跑、哪些是观察项 |
+| `CHANGELOG.md` | 想知道版本差异的人 | 每个版本多了 / 变了 / 修好了什么 |
+| `LICENSE` | 想复用代码的人 | 能不能用、有什么义务 |
+| `.gitattributes` | Git（不给人读） | 行尾与文本 / 二进制怎么统一 |
+
+推荐阅读顺序：`README.md` → `docs/05_handover.md` → `01_requirements.md` → `02_architecture.md` → `04_evaluation.md`。
+
+> Windows PowerShell 5.1 读本仓库的 UTF-8 无 BOM 中文时需加 `-Encoding UTF8`（例如 `Get-Content -Encoding UTF8 CHANGELOG.md`）；文件本身是标准 UTF-8，**不要**为了迎合控制台去加 BOM。
+

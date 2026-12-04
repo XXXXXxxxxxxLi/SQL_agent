@@ -2,10 +2,10 @@
 
 | 项目 | 内容 |
 |---|---|
-| 版本 | v0.1（进行中） |
-| 日期 | 2026-11-25 |
+| 版本 | v0.2（2026-12-04 交付前状态回写） |
+| 日期 | 2026-11-25 初稿 / 2026-12-04 回写 |
 | 项目根 | `D:\pycharm\SQL_agent` |
-| 状态 | 3.1 进行中 |
+| 状态 | **第 3 步全部完成**（3.1~3.5 均已实测通过）；本文件为执行记录，状态已按交付体检回写 |
 
 ## 1. 任务目标
 
@@ -25,15 +25,17 @@
 | Docker Compose | 一条命令起服务 + 卷持久化 | PG 16 可随时删库重建 |
 | PG 角色与 GRANT | `CONNECT` / `USAGE` / `SELECT` / `DEFAULT PRIVILEGES` | 只读账号从数据库层兜底（NFR-2） |
 
-## 3. 本步小段地图（一次只敲一段）
+## 3. 本步小段地图与完成状态
+
+> 交付前回写（2026-12-04）：下表「状态」列原为「进行中 / 待办」，是第 3 步**当时**的任务卡快照。各段均已实测通过，现统一回写为完成，避免接手者误以为环境还没配好。
 
 | 段 | 内容 | 产出 | 状态 |
 |---|---|---|---|
-| 3.1 | venv 验证 + `pyproject.toml` + 装依赖 | 可导入的包 | 进行中 |
-| 3.2 | `.env.example` / `.env` / `.gitignore` / `config.py` | 配置层 | 待办 |
-| 3.3 | `docker-compose.yml` 起 PG 16 + 连接验证 | 运行中的数据库 | 待办 |
-| 3.4 | `schema.sql` / `seed.sql` / 只读角色 / `init_db.py` | 3 张表 + 测试数据 | 待办 |
-| 3.5 | `smoke_test.py` 双连接冒烟 | 两个 ✅ | 待办 |
+| 3.1 | venv 验证 + `pyproject.toml` + 装依赖 | 可导入的包 | ✅ 完成（V-1 / V-2，实测版本见第 7 节） |
+| 3.2 | `.env.example` / `.env` / `.gitignore` / `config.py` | 配置层 | ✅ 完成（V-3a~V-3d，见第 8 节实测） |
+| 3.3 | `docker-compose.yml` 起 PG 16 + 连接验证 | 运行中的数据库 | ✅ 完成（V-4a~V-4d，PG 16.16 healthy） |
+| 3.4 | `schema.sql` / `seed.sql` / 只读角色 / `init_db.py` | 3 张表 + 16 行数据 | ✅ 完成（V-5a~V-5m，重建幂等） |
+| 3.5 | `smoke_test.py` 双连接冒烟 | 两个 ✅ | ✅ 完成（V-6a~V-6d） |
 
 ## 4. 第 3 步门禁（全部通过才进第 4 步）
 
@@ -82,6 +84,7 @@
 | 2026-11-25 | 3.1 复验 | `import data_qa_agent` → `D:\pycharm\SQL_agent\src\data_qa_agent\__init__.py`（`-e .` 生效，V-2 通过） |
 | 2026-11-25 | 踩坑 | PowerShell 下 `pip show ... \| grep ...` 报 `CommandNotFoundException`；改用 `Select-String` / Python 查询，不影响安装结果 |
 | 2026-11-25 | 终端定案 | 标准终端确定为 PowerShell，后续命令默认 PowerShell 写法 |
+| 2026-12-04 | 交付前回写 | 3.2~3.5 各段均已完成，实测证据见第 8~15 节各节末尾括注；V-1~V-6 全绿 |
 
 ## 7. 版本决策修正（2026-11-25，用户提出）
 
@@ -123,7 +126,7 @@ psycopg 3.3.9 / pydantic-settings 2.16.3 / pytest 9.2.0 / python-dotenv 1.2.4
 
 已完成（实测）：`pyproject.toml` 已落盘、依赖已装齐、版本已记录，V-1 / V-2 通过。
 
-## 8. 3.2 配置层（进行中）
+## 8. 3.2 配置层（已完成）
 
 ### 配置契约（键名固定，代码只认这些名字）
 
@@ -160,7 +163,7 @@ psycopg 3.3.9 / pydantic-settings 2.16.3 / pytest 9.2.0 / python-dotenv 1.2.4
 
 > 3.2 实测结果（12:01）：`config.py` 手敲正确；`.env` / `.env.example` / `.gitignore` 齐全；`Settings(_env_file=None)` 抛 `ValidationError`（`deepseek_api_key` / `db_dsn` 两个 `Field required`）→ V-3a~V-3d 全绿。
 
-## 9. 3.3 起 PostgreSQL 16 容器（进行中）
+## 9. 3.3 起 PostgreSQL 16 容器（已完成）
 
 ### 目标
 
@@ -209,7 +212,7 @@ psycopg 3.3.9 / pydantic-settings 2.16.3 / pytest 9.2.0 / python-dotenv 1.2.4
 
 - Git Bash 下 `docker compose exec -T db ls /scripts` 中的 `/scripts` 会被 MSYS 路径转换成宿主 Git 目录而找不到。用 `docker compose exec -T db sh -c "ls -la /scripts"` 规避；PowerShell 不做此转换。
 
-## 11. 3.4-1 · schema.sql（进行中）
+## 11. 3.4-1 · schema.sql（已完成）
 
 ### 三张表
 
@@ -243,7 +246,7 @@ psycopg 3.3.9 / pydantic-settings 2.16.3 / pytest 9.2.0 / python-dotenv 1.2.4
 
 > 3.4-1 实测（12:55）：`schema.sql` 992 B；`information_schema.columns` 返回 **13 行**；`pg_constraint` 返回 **8 条**（`p` 主键 3 / `f` 外键 2 / `c` CHECK 3）→ **V-5a~V-5c 全绿**。
 
-## 12. 3.4-2 · seed.sql（进行中）
+## 12. 3.4-2 · seed.sql（已完成）
 
 ### 数据设计
 
@@ -338,7 +341,7 @@ DROP SEQUENCE demo_seq;
 
 > 但「表里已有数据时要检查序列」这份谨慎在真实运维中完全成立，术语叫**序列漂移**：往已存在的表显式补历史 id、从外部导入数据、恢复备份后，序列可能落后于表内最大 id，需要 `setval` 或 `TRUNCATE ... RESTART IDENTITY` 修正。我们的 `seed.sql` 正属于「显式写 id」这一类，所以才需要那三行。
 
-## 14. 3.4-3 · 只读角色（进行中）
+## 14. 3.4-3 · 只读角色（已完成）
 
 ### 五条语句的分工
 
@@ -364,7 +367,7 @@ DROP SEQUENCE demo_seq;
 
 > 3.4-3 实测（14:21）：五条 SQL 全部成功；`settings.db_dsn` 宿主机 `READONLY_OK=16`；readonly 跑 D-1 = `3019/581/204`（与 admin 完全一致）；`DELETE` 报 `permission denied for table orders`；orders 仍 16 行。补齐：`has_table_privilege` = `t/f/f/f`；readonly 查 `information_schema.columns` = 13 列；角色表 `agent_admin(rolsuper=t)` 与 `agent_readonly(rolsuper=f)` 并存 → **V-5f~V-5j 全绿**。
 
-## 15. 3.4-4 · init_db.py（进行中）
+## 15. 3.4-4 · init_db.py（已完成）
 
 ### 目标
 
@@ -387,3 +390,17 @@ DROP SEQUENCE demo_seq;
 | V-5k | `python scripts/init_db.py` 输出两行 `[OK]` + `orders = 16` |
 | V-5l | 连续跑两次，`orders` 仍为 16（无数据累积） |
 | V-5m | 重建后 readonly 仍能查、`DELETE` 仍被拒 |
+
+## 附：交付前状态回写（2026-12-04，第 7 步 7.2）
+
+本文件是第 3 步**当时的任务卡与执行记录**，不是实时状态看板。交付前审计发现「当时正确、现在过期」的表述，已就地修正并在此留痕：
+
+| 原表述 | 问题 | 处理 |
+|---|---|---|
+| 表头「v0.1（进行中）」「3.1 进行中」 | 第 3 步早已整步完成 | 改为 v0.2 + 全部完成 |
+| 第 3 节小段地图 3.2~3.5 标「待办」 | 会让接手者以为环境没配好 | 全部改「✅ 完成」并标注验证编号 |
+| 第 8/9/11/12/14/15 节标题带「（进行中）」 | 同上 | 改「（已完成）」 |
+| 第 6 节执行记录停在 3.1 | 记录不完整 | 追加一行汇总，明细以各节括注为准 |
+
+> 原则：**历史记录不改写，状态表述要更新**。「某节当时在做什么」保留原文（那是有价值的过程证据），「现在处于什么状态」必须跟磁盘一致。真实交付里，接手者第一眼看的就是状态栏。
+

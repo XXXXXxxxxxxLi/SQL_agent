@@ -2,10 +2,10 @@
 
 | 项目 | 内容 |
 |---|---|
-| 版本 | v0.3（2026-12-02 按 5.5 收口校正） |
-| 日期 | 2026-11-25 初稿 / 2026-12-02 两次修订 |
-| 状态 | 第 1–5 步已落地；蓝图与实现差异见文末「附二」 |
-| 上游 | `docs/01_requirements.md` v0.6 |
+| 版本 | v0.4（2026-12-04 交付前目录对齐） |
+| 日期 | 2026-11-25 初稿 / 2026-12-02 两次修订 / 2026-12-04 交付回写 |
+| 状态 | 第 1–7 步已落地；蓝图已与磁盘逐项对齐，差异见文末「附二 / 附三」 |
+| 上游 | `docs/01_requirements.md` v0.7 |
 
 ## 1. 本步目标
 
@@ -22,15 +22,16 @@
 ├── .env.example                # ✅ 第 3 步  配置键名模板，无真实值
 ├── .env                        # ✅ 第 3 步  本地真实配置（.gitignore 排除）
 ├── .gitignore                  # ✅ 第 4 步
-├── README.md                   # ✅ 第 4 步建骨架 / 5.5 收口更新为「已可运行」
-├── CHANGELOG.md                # 第 7 步
+├── .gitattributes              # ✅ 第 7 步  统一行尾与文本 / 二进制判定
+├── LICENSE                     # ✅ 第 7 步  MIT 许可证
+├── README.md                   # ✅ 第 4 步建骨架 / 5.5、6.5、7.3 三次更新
+├── CHANGELOG.md                # ✅ 第 7 步  0.1.0 能力净变化
 ├── docs/
-│   ├── 01_requirements.md      # ✅ 第 1 步（v0.6）
-│   ├── 02_architecture.md      # ✅ 第 2 步（v0.3 已校正）
-│   ├── 03_setup.md             # ✅ 第 3 步  环境搭建记录
-│   ├── 04_contributing.md      # 计划中（第 4 步未产出）
-│   ├── 06_evaluation.md        # 第 6 步  评测报告
-│   └── 07_delivery.md          # 第 7 步  复盘
+│   ├── 01_requirements.md      # ✅ 第 1 步（v0.7）
+│   ├── 02_architecture.md      # ✅ 第 2 步（v0.4 已校正）
+│   ├── 03_setup.md             # ✅ 第 3 步  环境搭建记录（v0.2 状态回写）
+│   ├── 04_evaluation.md        # ✅ 第 6 步  评测报告（eval_agent.py 生成）
+│   └── 05_handover.md          # ✅ 第 7 步  交接手册
 ├── scripts/
 │   ├── schema.sql              # ✅ 第 3 步  建表 DDL
 │   ├── seed.sql                # ✅ 第 3 步  测试数据 + setval
@@ -40,7 +41,8 @@
 │   ├── llm_smoke.py            # ✅ 5.0    LLM 连通性
 │   ├── tool_call_probe.py      # ✅ 5.1    bind_tools 探针
 │   ├── db_probe.py             # ✅ 5.2    db.py 回归
-│   └── agent_probe.py          # ✅ 5.4    D-1 / D-6 / 多轮冒烟
+│   ├── agent_probe.py          # ✅ 5.4    D-1 / D-6 / 多轮冒烟
+│   └── eval_agent.py           # ✅ 第 6 步  可复跑评测 + 生成 04_evaluation.md
 ├── src/
 │   └── data_qa_agent/
 │       ├── __init__.py         # ✅ 第 2 步  包标记 + 版本号
@@ -50,23 +52,21 @@
 │       ├── tools.py            # ✅ 5.3   能力层：1 个 @tool query_database
 │       ├── prompts.py          # ✅ 5.4   提示层：表结构 + 七条行为规则
 │       ├── agent.py            # ✅ 5.4   编排层：create_agent + MemorySaver
-│       ├── cli.py              # ✅ 5.5   交互层：命令行 REPL（exit 退出）
-│       └── logging_conf.py     # 暂缓   结构化日志（FR-6，第 6/8 步）
+│       └── cli.py              # ✅ 5.5   交互层：命令行 REPL（exit 退出）
 ├── tests/
 │   ├── __init__.py             # ✅ 第 2 步
-│   ├── conftest.py             # 第 6 步  Mock LLM / Mock DB fixture
+│   ├── conftest.py             # ✅ 第 6 步  FakeConn / FakeCursor 假连接夹具
 │   ├── unit/
 │   │   ├── __init__.py         # ✅ 第 2 步
-│   │   ├── test_db.py          # 第 6 步
-│   │   ├── test_tools.py       # 第 6 步
-│   │   └── test_agent.py       # 第 6 步
+│   │   ├── test_db.py          # ✅ 第 6 步  14 例
+│   │   ├── test_tools.py       # ✅ 第 6 步  9 例
+│   │   └── test_prompts.py     # ✅ 第 6 步  15 例
 │   └── integration/
-│       ├── __init__.py         # ✅ 第 2 步
-│       └── test_scenarios.py   # 第 6 步  D-1 ~ D-6 + E-1 ~ E-5 场景
+│       └── __init__.py         # ✅ 第 2 步  保留占位，未产出场景测试
 └── api/                        # 第 8 步（可选）FastAPI 服务化时再建
 ```
 
-> 目录是「长出来」的，不是一次建齐的。第 2 步只创建 `✅` 标记的目录与文件，其余在第 3–8 步按需添加。
+> 目录是「长出来」的，不是一次建齐的。第 2 步只创建少量骨架，其余在第 3–7 步按需添加。**本蓝图已于 2026-12-04 交付前用 `git ls-files` 逐项对齐磁盘**：只画真实存在的文件，计划中但未产出的移入文末「计划中（未产出）」清单，逐条留痕见附三。
 
 ## 3. 模块职责表（一个模块一件事）
 
@@ -223,4 +223,29 @@ PyCharm 左侧 Project 树 → 右键项目根 → `New → Directory`，依次�
 | 目录蓝图 scripts 只有 3 个文件 | 补齐 `readonly_role.sql`、`smoke_test.py` 与 4 个 probe 脚本 | 目录随步骤生长，收口时同步 |
 | 蓝图未涉及：工具异常如何收口 | 5.5 断库实测发现异常冒泡会留下**孤儿 `tool_calls`**（无配对 `ToolMessage`），污染 checkpointer，之后每轮被 LLM 以 400 拒绝 | 方案 A 修复：`tools.py` 兜成 `status=error` 保证配对；`db.py` 加 `connect_timeout=3` 让失败 3 秒内返回；`prompts.py` 规则 7 禁止编数值与虚构「连接已恢复」 |
 
-> 第 5 步整步收口后，第 6 步写评测报告时以本文件的模块职责表与 `01_requirements.md` 7.1 节的 E-1 ~ E-5 为准。
+> 第 6 步评测已按本文件模块职责表与 `01_requirements.md` 7.1 节的 E-1 ~ E-5 落地，报告见 `docs/04_evaluation.md`。（原文为当时的「待办式」表述，2026-12-04 回写为完成态。）
+
+## 附三：交付前目录对齐（2026-12-04，v0.4）
+
+第 2 步画的是「先定的边界」，磁盘是「后长出来的事实」。第 7 步交付前用 `git ls-files` 逐项核对，发现蓝图 v0.3 里有 5 类与事实不符的表述，全部修正并留痕：
+
+| # | 蓝图 v0.3 | 磁盘现实 | 处理 |
+|---|---|---|---|
+| 1 | `docs/06_evaluation.md` / `docs/07_delivery.md` | 实际是 `docs/04_evaluation.md`，第 7 步新增 `docs/05_handover.md` | 改名；编号与 8 步路线重新对齐 |
+| 2 | `docs/04_contributing.md`（标「计划中」） | 从未产出 | 从蓝图删除，移入下方「计划中」清单 |
+| 3 | `tests/unit/test_agent.py` / `tests/integration/test_scenarios.py` | 实际是 `test_prompts.py`；场景测试走 `scripts/eval_agent.py`（观察式），未写成 pytest 硬断言 | 前者改名、后者删除 |
+| 4 | 蓝图缺 `scripts/eval_agent.py`、`CHANGELOG.md`、`.gitattributes`、`LICENSE`、`docs/05_handover.md` | 均已产出 | 补进蓝图并标 ✅ |
+| 5 | `logging_conf.py` / `api/` 画进蓝图 | 均未产出（FR-6 顺延、第 8 步可选） | 从蓝图移除，移入「计划中」清单 |
+
+同时把各节标题的「（进行中）」回写为完成态，并把 `tests/unit/` 三份测试的实际例数（14 / 9 / 15 = 38）标进蓝图。
+
+### 计划中（未产出，不算缺陷）
+
+| 项 | 原计划 | 现状 |
+|---|---|---|
+| `src/data_qa_agent/logging_conf.py` | FR-6 结构化日志 | 未实现；模块职责表保留「暂缓」说明 |
+| `tests/integration/test_scenarios.py` | D-1~D-6 集成测试 | 未产出；第 6 步走路线 A，用 `eval_agent.py` 真 Agent 观察代替硬断言 |
+| `api/` | 第 8 步可选 FastAPI 服务化 | 未建 |
+
+> 为什么单独列「计划中」而不是删掉：蓝图若画了不存在的文件，接手者会去找、以为自己 clone 不全；但完全不提，又会让人以为这些能力被砍了。**把「故意没做」和「忘了做」分开写**，是交付文档的基本诚实。
+
