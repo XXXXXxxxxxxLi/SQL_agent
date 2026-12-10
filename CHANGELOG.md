@@ -4,6 +4,31 @@
 格式参照 Keep a Changelog 1.1.0：按版本分段，段内使用 Added / Changed / Fixed 等固定分组词。
 本项目尚未对外发布版本，故以「阶段里程碑」代替发版号，首个可运行版本记为 0.1.0。
 
+## [0.3.0] - 2026-12-10
+
+浏览器聊天窗口 + HTTP 边界加固：从「能被 curl 调用」变成「有界面、有门禁、可被浏览器安全调用」。业务逻辑（cli / agent / tools / db）一行未改。
+
+### Added
+
+- `web/chat.html`：纯原生 HTML / CSS / JS 静态聊天页，消息气泡、Enter 发送、loading、`thread_id` 续接与「新会话」按钮；访问密钥由用户输入、只存 `sessionStorage`，不写进可提交的静态文件；模型输出用 `textContent` 渲染防 XSS。
+- `api/security.py`：`verify_api_key`（`X-API-Key` + `hmac.compare_digest` 常量时间比较、未配置时 fail-secure 拒绝所有 `/ask`）与 `RateLimiter`（按 IP 的 `deque` 滑动窗口、`threading.Lock` 线程安全、429 带 `Retry-After`）。
+- `POST /ask` 通过 `dependencies=` 挂上**先限流、后认证**两道依赖（防无效 Key 无限试探）；`GET /health` 仍零依赖、不挂任何安全依赖，编排器在密钥未配置时也能探活。
+- CORS 由 `*` 收紧为配置化明确白名单（`ALLOWED_ORIGINS`，逗号分隔）；`allow_headers` 显式放行 `X-API-Key`、`expose_headers` 放行 `Retry-After`，让浏览器预检与前端 429 提示真正可用。
+- 三个新配置键 `API_ACCESS_KEY` / `RATE_LIMIT_PER_MINUTE` / `ALLOWED_ORIGINS` 全部外置到 `.env`；`.env.example` 追加模板项。
+- `tests/unit/test_security.py`（11 例）与 `tests/integration/test_api.py` 扩充至 14 例：覆盖 401 三种成因、429、CORS 白名单 / 非白名单拦截、未配置 fail-secure，并用假时钟注入验证滑动窗口过期。全套 **63 passed**，`api/security.py` 覆盖率 100%。
+
+### Changed
+
+- 版本号 `0.2.0` → `0.3.0`（`pyproject.toml`、`src/data_qa_agent/__init__.py`、`api/app.py` 三处同步）。
+- 调用 `/ask` 现在**必须**带 `X-API-Key`；未配置 `API_ACCESS_KEY` 时服务仍能启动、`/health` 正常，但 `/ask` 一律 401（fail-secure，不是静默放行）。
+- 静态页必须用 `http://127.0.0.1:5500` 或 `http://localhost:5500` 打开（两者是不同 origin，均已列入白名单），不能双击 `file://`（origin 为 `null`）。
+
+### Security
+
+- 补上 9.1 遗留的三条边界：明确 origin 白名单替代 `*`、访问密钥认证、单 IP 每分钟限流。三者相互独立，任意一层失效不等于全盘失守；进程内限流只防单机滥用，多 worker / 生产环境仍需网关或 Redis。
+
+> 端到端真调（本机 uvicorn + Docker PG + DeepSeek 一次调用）：`/health` 200；白名单预检 200 且放行 `X-API-Key`；非白名单预检 400 且无 `Access-Control-Allow-Origin`；无 Key / 错 Key 均 401；真实 `/ask` 200 且 D-1 = `3019.00 / 581.00 / 204.00`；第 11 次请求 429 并带 `Retry-After=58`。
+
 ## [0.2.0] - 2026-12-10
 
 新增 HTTP 入口：把已可运行的 Agent 包成 FastAPI 服务，业务逻辑一行未改。

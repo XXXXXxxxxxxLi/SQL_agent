@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "data-qa-agent"
-version = "0.2.0"
+version = "0.3.0"
 requires-python = ">=3.12"
 dependencies = [
     "langchain>=1.5,<2",          # Agent 编排框架；<2 防未来 2.0 破坏性变更

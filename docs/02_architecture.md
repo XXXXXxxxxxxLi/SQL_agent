@@ -2,10 +2,10 @@
 
 | 项目 | 内容 |
 |---|---|
-| 版本 | v0.5（2026-12-10 第 8 步服务化目录对齐） |
-| 日期 | 2026-11-25 初稿 / 2026-12-02 两次修订 / 2026-12-04 交付回写 / 2026-12-10 服务化同步 |
-| 状态 | 第 1–8 步已落地；蓝图已与磁盘逐项对齐，差异见文末「附二 / 附三 / 附四」 |
-| 上游 | `docs/01_requirements.md` v0.8 |
+| 版本 | v0.6（2026-12-10 第 9 步前端 / 安全加固目录对齐） |
+| 日期 | 2026-11-25 初稿 / 2026-12-02 两次修订 / 2026-12-04 交付回写 / 2026-12-10 两次同步 |
+| 状态 | 第 1–8 步与第 9 步已落地；蓝图已与磁盘逐项对齐，差异见文末「附二 / 附三 / 附四 / 附五」 |
+| 上游 | `docs/01_requirements.md` v0.9 |
 
 ## 1. 本步目标
 
@@ -18,20 +18,20 @@
 ```
 项目根目录/
 ├── docker-compose.yml          # ✅ 第 3 步  PG 16 容器定义
-├── pyproject.toml              # ✅ 第 3 步  依赖与项目元数据（src 布局在此声明）
-├── .env.example                # ✅ 第 3 步  配置键名模板，无真实值
+├── pyproject.toml              # ✅ 第 3 步  依赖与项目元数据（src 布局在此声明，version 0.3.0）
+├── .env.example                # ✅ 第 3 步  配置键名模板，无真实值（9.3 追加 3 个 HTTP 边界键）
 ├── .env                        # ✅ 第 3 步  本地真实配置（.gitignore 排除）
 ├── .gitignore                  # ✅ 第 4 步
 ├── .gitattributes              # ✅ 第 7 步  统一行尾与文本 / 二进制判定
 ├── LICENSE                     # ✅ 第 7 步  MIT 许可证
-├── README.md                   # ✅ 第 4 步建骨架 / 5.5、6.5、7.3、8.4 四次更新
-├── CHANGELOG.md                # ✅ 第 7 步  0.1.0 能力净变化 / 8.4 追加 0.2.0
+├── README.md                   # ✅ 第 4 步建骨架 / 5.5、6.5、7.3、8.4、9.3 五次更新
+├── CHANGELOG.md                # ✅ 第 7 步 0.1.0 / 8.4 追加 0.2.0 / 9.3 追加 0.3.0
 ├── docs/
-│   ├── 01_requirements.md      # ✅ 第 1 步（v0.8）
-│   ├── 02_architecture.md      # ✅ 第 2 步（v0.5 已校正）
-│   ├── 03_setup.md             # ✅ 第 3 步  环境搭建记录（v0.3 状态回写）
+│   ├── 01_requirements.md      # ✅ 第 1 步（v0.9）
+│   ├── 02_architecture.md      # ✅ 第 2 步（v0.6 已校正）
+│   ├── 03_setup.md             # ✅ 第 3 步  环境搭建记录（v0.4）
 │   ├── 04_evaluation.md        # ✅ 第 6 步  评测报告（eval_agent.py 生成）
-│   └── 05_handover.md          # ✅ 第 7 步  交接手册（v1.1）
+│   └── 05_handover.md          # ✅ 第 7 步  交接手册（v1.2）
 ├── scripts/
 │   ├── schema.sql              # ✅ 第 3 步  建表 DDL
 │   ├── seed.sql                # ✅ 第 3 步  测试数据 + setval
@@ -46,7 +46,7 @@
 ├── src/
 │   └── data_qa_agent/
 │       ├── __init__.py         # ✅ 第 2 步  包标记 + 版本号
-│       ├── config.py           # ✅ 第 3 步  pydantic-settings 配置层
+│       ├── config.py           # ✅ 第 3 步  pydantic-settings 配置层（9.3 加 3 个 HTTP 边界键）
 │       ├── llm.py              # ✅ 5.1   模型层：ChatOpenAI 工厂 get_llm()
 │       ├── db.py               # ✅ 5.2   数据层：只读白名单 + no_data 信号
 │       ├── tools.py            # ✅ 5.3   能力层：1 个 @tool query_database
@@ -60,14 +60,18 @@
 │   │   ├── __init__.py         # ✅ 第 2 步
 │   │   ├── test_db.py          # ✅ 第 6 步  14 例
 │   │   ├── test_tools.py       # ✅ 第 6 步  9 例
-│   │   └── test_prompts.py     # ✅ 第 6 步  15 例
+│   │   ├── test_prompts.py     # ✅ 第 6 步  15 例
+│   │   └── test_security.py    # ✅ 第 9 步  11 例（认证 + 限流滑窗）
 │   └── integration/
 │       ├── __init__.py         # ✅ 第 2 步
-│       └── test_api.py         # ✅ 第 8 步  TestClient 离线集成测试（5 例）
-└── api/
-    ├── __init__.py             # ✅ 第 8 步  包标记
-    ├── schemas.py              # ✅ 第 8 步  Pydantic 请求 / 响应契约
-    └── app.py                  # ✅ 第 8 步  /health + /ask，复用 build_agent()
+│       └── test_api.py         # ✅ 第 8 步  TestClient 离线集成测试（9.3 扩至 14 例）
+├── api/
+│   ├── __init__.py             # ✅ 第 8 步  包标记
+│   ├── schemas.py              # ✅ 第 8 步  Pydantic 请求 / 响应契约
+│   ├── app.py                  # ✅ 第 8 步  /health + /ask（9.3 加 CORS 白名单 + 安全依赖）
+│   └── security.py             # ✅ 第 9 步  X-API-Key 认证 + 滑动窗口限流
+└── web/
+    └── chat.html               # ✅ 第 9 步  原生静态聊天页（不硬编码密钥）
 ```
 
 > 目录是「长出来」的，不是一次建齐的。第 2 步只创建少量骨架，其余按需添加。**本蓝图已于 2026-12-04 交付前、2026-12-10 第 8 步收口时两次用 `git ls-files` 逐项对齐磁盘**：只画真实存在的文件，计划中但未产出的移入文末「计划中（未产出）」清单，逐条留痕见附三 / 附四。
@@ -76,7 +80,7 @@
 
 | 文件 | 层 | 唯一职责 | 明确不负责 |
 |---|---|---|---|
-| `config.py` | 横切 | 读取并校验 `.env`，对外只暴露一个 `settings` 对象 | 不连数据库、不调模型 |
+| `config.py` | 横切 | 读取并校验 `.env`，对外只暴露一个 `settings` 对象（9.3 加 `api_access_key` / `rate_limit_per_minute` / `allowed_origins`） | 不连数据库、不调模型 |
 | `llm.py` | 模型层 | `get_llm()` 工厂，返回配置好的 `ChatOpenAI`（DeepSeek，`timeout=30`） | 不含业务提示词、不做模块级实例化 |
 | `db.py` | 数据层 | 连接（`connect_timeout=3`）、`validate_readonly` 只读白名单、执行、返回 `QueryResult`（含 `no_data` 信号） | 不认识「Agent」「工具」「提示词」 |
 | `tools.py` | 能力层 | 唯一 `@tool query_database`：调 `run_query`、归一化 `Decimal`/`date`、透传 `no_data`、把 `UnsafeSQLError` 翻成 `rejected`、其他异常翻成 `error`（保证 `ToolMessage` 永远存在） | 不生成 SQL、不调 LLM、不透露白名单细节与 DSN |
@@ -84,7 +88,9 @@
 | `agent.py` | 编排层 | `build_agent()` 工厂：`create_agent(model, tools, system_prompt, checkpointer=MemorySaver())`，闭环工具调用四步 | 不写连接串、不做 SQL 校验（护栏在 `db.py`） |
 | `cli.py` | 交互层 | REPL 循环、按 `thread_id` 复用会话、`exit` / `Ctrl+C` 退出、异常时明确报错且不给结论 | 不含任何业务逻辑 |
 | `api/schemas.py` | HTTP 契约层 | 声明 `AskRequest` / `AskResponse` / `HealthResponse`，让 FastAPI 自动校验与生成 OpenAPI | 不含业务判断、不 import 任何项目模块 |
-| `api/app.py` | HTTP 适配层 | `/health` 零依赖健康检查；`/ask` 把 HTTP 请求翻译成 `agent.invoke`，用 `@lru_cache` 懒单例复用 Agent、`uuid4()` 生成并回传 `thread_id`、异常映射 503 | 不重写业务逻辑、不回显 `str(exc)`、`/health` 不触发配置读取之外的外部依赖 |
+| `api/app.py` | HTTP 适配层 | `/health` 零依赖健康检查；`/ask` 把 HTTP 请求翻译成 `agent.invoke`，用 `@lru_cache` 懒单例复用 Agent、`uuid4()` 生成并回传 `thread_id`、异常映射 503；9.3 加 CORS 明确白名单并把限流 / 认证挂成 `dependencies` | 不重写业务逻辑、不回显 `str(exc)`、`/health` 不挂任何安全依赖、不触发外部依赖 |
+| `api/security.py` | HTTP 边界层 | `verify_api_key`（`X-API-Key` 常量时间比较、未配置时 fail-secure）与 `RateLimiter`（按 IP 的 `deque` 滑动窗口、`threading.Lock`、429 带 `Retry-After`） | 不认识 Agent / SQL / 数据库；不把密钥明文交给前端 |
+| `web/chat.html` | 浏览器客户端 | 原生静态页：消息气泡、Enter 发送、loading、`thread_id` 续接、401 / 429 / 503 分类提示；密钥由用户输入、只存 `sessionStorage` | 不含业务逻辑、不硬编码密钥、不引入框架 / CDN；模型输出用 `textContent` 防 XSS |
 | `logging_conf.py` | 横切 | 统一日志格式与耗时记录 | **暂未实现**，FR-6 仍为可选项 |
 
 ## 4. 依赖方向（硬规则）
@@ -100,6 +106,8 @@ cli.py  →  agent.py  →  tools.py  →  db.py  →  PostgreSQL 16
 ```
 
 > 第 8 步新增的 `api/app.py` 是与 `cli.py` **并列的第二个入口**：两者都只调 `build_agent()`，依赖方向没变，业务逻辑一行未改。这正是「先分层、后加入口」的回报。
+
+> 第 9 步新增的 `api/security.py` 仍是**横切于 HTTP 适配层**的能力：它只依赖 `config.settings`，不认识 Agent / SQL；`app.py` 用 `Depends(...)` 把它挂到 `/ask`，而不是把校验逻辑写进路由函数。`web/chat.html` 在浏览器进程里，通过 HTTP 调 `/ask`，**不参与 Python 依赖方向**。入站边界的层次是「浏览器 → CORS 白名单 → 限流 → 认证 → 路由 → Agent」，越靠前越早挡掉无效流量；`CORSMiddleware` 在 ASGI 最外层，预检 `OPTIONS` 甚至不会走到路由依赖。
 
 | 允许 | 禁止 |
 |---|---|
@@ -273,3 +281,21 @@ PyCharm 左侧 Project 树 → 右键项目根 → `New → Directory`，依次�
 | 7 | 数据流表第 1 / 8 步只写 `cli.py` | 两个入口 | 就地补上 `api/app.py`，并注明 HTTP 异常路径是 503 |
 
 > 为什么 4、5 不直接改掉：`0.1.0` 与「本步不创建」是**当时的事实**，改写历史等于伪造过程。做法仍是「历史不改写、状态就地更新、差异在这里留痕」——与第 7 步附三同一套规矩。
+
+## 附五：第 9 步前端 / 安全加固目录对齐（2026-12-10，v0.6）
+
+第 9 步收口时第三次用 `git ls-files` + 磁盘核对，把「当时正确、现在过期」的表述同步过来：
+
+| # | v0.5 表述 | 第 9 步后的现实 | 处理 |
+|---|---|---|---|
+| 1 | 蓝图 `api/` 只有三个文件 | 新增 `api/security.py`，新增顶层 `web/chat.html` | 补进目录树并标注出生步骤 |
+| 2 | `tests/unit/` 只有三个测试文件、`test_api.py` 5 例 | 新增 `test_security.py`（11 例）；`test_api.py` 扩至 14 例 | 补进蓝图并改例数 |
+| 3 | 模块职责表没有安全边界与浏览器客户端 | 两者都是真实模块 | 加两行，并更新 `config.py` / `api/app.py` 的职责描述 |
+| 4 | 依赖方向只说明 `api/app.py` 是并列入口 | 新增 `api/security.py` 横切依赖与浏览器客户端 | 在第 4 节补一段说明入站层次 |
+| 5 | 附四 V-2 加注写「当前版本 `0.2.0`」 | 当前版本 `0.3.0` | **历史加注不改写**，只在此说明：三处版本号已同步 `0.3.0` |
+| 6 | 需求文档 Out of scope 写「前端界面」 | 第 9 步补了静态聊天页 | 在 `01_requirements.md` 就地注明并在修订记录 v0.9 留痕 |
+| 7 | 表头 v0.5 / 上游 v0.8 / 状态第 1–8 步 | 蓝图与状态都随第 9 步变化 | 表头就地更新为 v0.6 / v0.9 / 第 1–8 步 + 第 9 步 |
+
+> 仍是「历史不改写、状态就地更新、差异在这里留痕」：附四的 `0.2.0` 加注、第 2 步 V-2 的 `0.1.0`、第 5 节决策「本步不创建 `api/`」全部保留原文；只把目录树、模块职责表、例数与表头这些**状态类**内容同步到磁盘现实。
+
+> 三层入站边界与两层只读护栏方向相反，改代码时别混为一谈；完整边界图见 `docs/05_handover.md` 第 3 节与附五。

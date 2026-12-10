@@ -15,6 +15,11 @@
 *.yaml         text
 *.json         text
 *.txt          text
+# 第 9 步新增静态页类型：HTML / CSS / JS 一律按文本处理。
+# 注意：本文件不支持行尾注释，注释必须独占一行，否则会被当成属性名。
+*.html         text
+*.css          text
+*.js           text
 LICENSE        text
 .gitignore     text
 .env.example   text

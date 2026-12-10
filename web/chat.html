@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<!--
+设计思路（9.2-2 收口）：
+1. 纯原生 HTML + CSS + JS，不引入框架 / CDN，每行都能看懂。
+2. 静态页在 5500 端口、后端在 8000 端口：这是跨域请求，浏览器会先发 OPTIONS 预检，
+   所以后端 CORS 白名单必须包含本页的 origin，且显式放行 X-API-Key 头。
+3. 密钥不写进源码：由用户在页面右上角输入，只存 sessionStorage（当前标签页有效）。
+   静态文件是可提交的，硬编码密钥等于把密钥交出去。
+4. thread_id 由后端首次生成并回传，前端保存后每轮原样带上 —— 这是多轮记忆的钥匙。
+5. 模型输出用 textContent 而不是 innerHTML：把回答当纯文本，防 XSS。
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">                          <!-- 中文不乱码，必须在 head 最前 -->
+<meta name="viewport" content="width=device-width, initial-scale=1">  <!-- 窄屏自适应 -->
+<title>数据问答 Agent</title>
+<style>
+:root {                                        /* 颜色集中在这里，换主题只改一处 */
+  --bg: #f5f6f8; --panel: #fff; --line: #e5e7eb;       /* 底色 / 面板 / 边框 */
+  --text: #1f2328; --muted: #6b7280; --user: #2563eb;  /* 正文 / 次要 / 用户气泡 */
+}
+* { box-sizing: border-box; }                  /* 宽度含内边距，避免撑破布局 */
+body {                                          /* 一屏居中 */
+  margin: 0; height: 100vh;                     /* 去掉默认边距、占满一屏 */
+  display: flex; align-items: center; justify-content: center;  /* flex 居中 */
+  background: var(--bg); color: var(--text);    /* 引用变量 */
+  font-family: "Microsoft YaHei", system-ui, sans-serif;  /* 中文字体优先 */
+}
+#app {                                          /* 聊天面板：上中下三段 */
+  width: min(760px, 100%); height: min(720px, 100vh);  /* 最大尺寸 + 自适应 */
+  background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+  display: flex; flex-direction: column; overflow: hidden;  /* 纵向布局、圆角内裁切 */
+}
+header {                                        /* 顶栏：左标题 + 右工具区 */
+  display: flex; align-items: center; justify-content: space-between; gap: 14px;
+  flex-wrap: wrap;                               /* 窄屏时工具区换行，不挤爆 */
+  padding: 14px 18px; border-bottom: 1px solid var(--line);
+  font-size: 15px; font-weight: 600;
+}
+#hint { font-size: 12px; font-weight: 400; color: var(--muted); margin-top: 4px; }
+.tools { display: flex; gap: 8px; align-items: center; }  /* 密钥输入 + 新会话按钮 */
+#apiKey {                                       /* 密钥输入框 */
+  width: 158px; padding: 6px 10px; font: inherit; font-size: 12px; font-weight: 400;
+  border: 1px solid var(--line); border-radius: 6px;
+}
+#apiKey:focus { outline: none; border-color: var(--user); }
+#newThread {                                     /* 清空会话按钮 */
+  padding: 6px 10px; font: inherit; font-size: 12px; font-weight: 400;
+  border: 1px solid var(--line); border-radius: 6px;
+  background: #fff; color: var(--muted); cursor: pointer;
+}
+#newThread:hover { border-color: var(--user); color: var(--user); }
+#messages {                                     /* 消息区：吃掉剩余高度 */
+  flex: 1; overflow-y: auto; padding: 18px;     /* 超出时滚动 */
+  display: flex; flex-direction: column; gap: 12px;  /* 纵向排列 + 气泡间距 */
+}
+.msg {                                          /* 单条气泡 */
+  max-width: 82%; padding: 10px 14px; border-radius: 12px;
+  font-size: 14px; line-height: 1.6;            /* 中文行高 */
+  white-space: pre-wrap; word-break: break-word; /* 保留模型给的表格换行，别糊成一团 */
+}
+.msg.user  { align-self: flex-end;   background: var(--user); color: #fff; }  /* 靠右、蓝底白字 */
+.msg.agent { align-self: flex-start; background: var(--bg); border: 1px solid var(--line); }  /* 靠左 */
+.msg.system{ align-self: center; color: var(--muted); font-size: 12px; }      /* 居中提示 / 错误 */
+#composer { display: flex; gap: 10px; padding: 14px 18px; border-top: 1px solid var(--line); }  /* 输入区 */
+#question {                                     /* 输入框 */
+  flex: 1; padding: 10px 12px; font: inherit; font-size: 14px;
+  border: 1px solid var(--line); border-radius: 8px; resize: none;
+}
+#question:focus { outline: none; border-color: var(--user); }  /* 聚焦时高亮 */
+#send {                                          /* 发送按钮 */
+  padding: 0 18px; border: 0; border-radius: 8px; font-size: 14px;
+  background: var(--user); color: #fff; cursor: pointer;
+}
+#send:disabled { background: var(--muted); cursor: not-allowed; }  /* 请求中变灰禁用 */
+</style>
+</head>
+<body>
+<div id="app">                                  <!-- 面板根容器 -->
+  <header>
+    <div class="brand">数据问答 Agent
+      <div id="hint">中文提问 → 只读 SQL → PostgreSQL → 中文结论</div>
+    </div>
+    <div class="tools">
+      <input id="apiKey" type="password" placeholder="访问密钥 X-API-Key" autocomplete="off" spellcheck="false">
+      <button id="newThread" type="button" title="清空当前会话，开始新一轮多轮问答">新会话</button>
+    </div>
+  </header>
+  <div id="messages">                           <!-- 消息列表，JS 往里追加 .msg -->
+    <div class="msg system">填入右上角访问密钥后即可提问；密钥只保存在当前标签页，不会写进源码。</div>
+  </div>
+  <div id="composer">                           <!-- 底部输入区 -->
+    <textarea id="question" rows="1" placeholder="例如：2024 年各品类销售额是多少？"></textarea>
+    <button id="send">发送</button>
+  </div>
+</div>
+<script>
+"use strict";                                   // 严格模式，拼写错误不再静默变成全局变量
+
+// 后端地址：静态页由 python -m http.server 5500 提供，uvicorn 在 8000，属于跨域。
+// 真实部署时这里应改成相对路径或由构建时注入配置，而不是写死 IP。
+const API_BASE = "http://127.0.0.1:8000";
+
+const msgs = document.getElementById("messages");       // 消息容器
+const question = document.getElementById("question");   // 输入框
+const send = document.getElementById("send");           // 发送按钮
+const apiKey = document.getElementById("apiKey");       // 密钥输入框
+const newThread = document.getElementById("newThread"); // 新会话按钮
+
+let threadId = null;                            // 会话 id；首次由后端生成，之后每轮回传
+
+// 密钥只放 sessionStorage：刷新本标签页仍在，换标签页 / 关掉即清空，且源码里没有密钥。
+apiKey.value = sessionStorage.getItem("apiKey") || "";
+apiKey.addEventListener("change", () => {
+  sessionStorage.setItem("apiKey", apiKey.value.trim());
+});
+
+function addMsg(text, role) {                   // role: user / agent / system
+  const el = document.createElement("div");     // 新建一条气泡
+  el.className = "msg " + role;                 // 用 class 控制左右与配色
+  el.textContent = text;                        // textContent 而非 innerHTML：防 XSS
+  msgs.appendChild(el);                         // 追加到列表
+  msgs.scrollTop = msgs.scrollHeight;           // 自动滚到底部
+  return el;                                    // 返回引用，稍后把「正在查询」改成答案
+}
+
+newThread.addEventListener("click", () => {     // 开始新会话：丢弃旧的 thread_id
+  threadId = null;                              // 下一轮不带 thread_id，后端会生成新的
+  msgs.innerHTML = "";                          // 清空消息区（这里没有用户输入，安全）
+  addMsg("已开始新会话，上一轮的上下文不再沿用。", "system");
+});
+
+async function ask() {
+  const q = question.value.trim();              // 去掉首尾空白
+  if (!q || send.disabled) return;              // 空问题 / 正在请求中，直接忽略
+  const key = apiKey.value.trim();              // 读密钥
+  if (!key) {                                   // 没填就别发请求，省一次 401
+    addMsg("请先在右上角填入访问密钥（与 .env 的 API_ACCESS_KEY 一致）。", "system");
+    return;
+  }
+
+  addMsg(q, "user");                            // 先把用户问题上屏
+  question.value = "";                          // 清空输入框
+  send.disabled = true;                         // 防连点重复提交
+  const bubble = addMsg("正在查询…", "system"); // 占位气泡，成功时改造成回答气泡
+
+  try {
+    // 跨域 + application/json + 自定义头 X-API-Key → 浏览器会先发 OPTIONS 预检。
+    const resp = await fetch(API_BASE + "/ask", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-API-Key": key },
+      body: JSON.stringify(
+        threadId ? { question: q, thread_id: threadId } : { question: q }
+      ),
+    });
+
+    if (resp.status === 401) {                 // 认证失败：密钥缺失 / 错 / 服务端未配置
+      bubble.textContent = "访问密钥无效，或服务端未配置 API_ACCESS_KEY。";
+      return;
+    }
+    if (resp.status === 429) {                 // 限流：Retry-After 由后端 expose_headers 放行才能读到
+      const retry = resp.headers.get("Retry-After");
+      bubble.textContent = "请求过于频繁，请 " + (retry || "稍后") + " 秒后再试。";
+      return;
+    }
+    if (resp.status === 422) {                 // 请求体校验失败（例如空问题）
+      bubble.textContent = "请求被拒绝：问题不能为空。";
+      return;
+    }
+    if (!resp.ok) {                            // 503 等：detail 里是异常类型名，不含敏感信息
+      const detail = await resp.json().catch(() => ({}));
+      bubble.textContent = "查询失败：" + (detail.detail || ("HTTP " + resp.status));
+      return;
+    }
+
+    const data = await resp.json();            // 解析 { answer, thread_id }
+    threadId = data.thread_id;                 // 保存钥匙，下一轮原样回传 = 多轮记忆
+    bubble.textContent = data.answer;          // 换成真实答案
+    bubble.className = "msg agent";            // 从「提示」样式变成「回答」气泡
+  } catch (e) {                               // 网络层错误：后端没起 / 端口不对 / CORS 被拦
+    bubble.textContent = "无法连接后端：" + e.message +
+      "（确认 uvicorn 已在 8000 端口运行，且本页用 http://127.0.0.1:5500 打开）";
+  } finally {                                 // 无论成功失败都要恢复输入
+    send.disabled = false;
+    question.focus();
+  }
+}
+
+send.addEventListener("click", ask);           // 点按钮发送
+question.addEventListener("keydown", (e) => {  // Enter 发送、Shift+Enter 换行
+  if (e.key === "Enter" && !e.shiftKey) {
+    e.preventDefault();                        // 阻止 textarea 默认换行
+    ask();
+  }
+});
+</script>
+</body>
+</html>
