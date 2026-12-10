@@ -2,10 +2,10 @@
 
 | 项目 | 内容 |
 |---|---|
-| 版本 | v0.4（2026-12-04 交付前目录对齐） |
-| 日期 | 2026-11-25 初稿 / 2026-12-02 两次修订 / 2026-12-04 交付回写 |
-| 状态 | 第 1–7 步已落地；蓝图已与磁盘逐项对齐，差异见文末「附二 / 附三」 |
-| 上游 | `docs/01_requirements.md` v0.7 |
+| 版本 | v0.5（2026-12-10 第 8 步服务化目录对齐） |
+| 日期 | 2026-11-25 初稿 / 2026-12-02 两次修订 / 2026-12-04 交付回写 / 2026-12-10 服务化同步 |
+| 状态 | 第 1–8 步已落地；蓝图已与磁盘逐项对齐，差异见文末「附二 / 附三 / 附四」 |
+| 上游 | `docs/01_requirements.md` v0.8 |
 
 ## 1. 本步目标
 
@@ -24,14 +24,14 @@
 ├── .gitignore                  # ✅ 第 4 步
 ├── .gitattributes              # ✅ 第 7 步  统一行尾与文本 / 二进制判定
 ├── LICENSE                     # ✅ 第 7 步  MIT 许可证
-├── README.md                   # ✅ 第 4 步建骨架 / 5.5、6.5、7.3 三次更新
-├── CHANGELOG.md                # ✅ 第 7 步  0.1.0 能力净变化
+├── README.md                   # ✅ 第 4 步建骨架 / 5.5、6.5、7.3、8.4 四次更新
+├── CHANGELOG.md                # ✅ 第 7 步  0.1.0 能力净变化 / 8.4 追加 0.2.0
 ├── docs/
-│   ├── 01_requirements.md      # ✅ 第 1 步（v0.7）
-│   ├── 02_architecture.md      # ✅ 第 2 步（v0.4 已校正）
-│   ├── 03_setup.md             # ✅ 第 3 步  环境搭建记录（v0.2 状态回写）
+│   ├── 01_requirements.md      # ✅ 第 1 步（v0.8）
+│   ├── 02_architecture.md      # ✅ 第 2 步（v0.5 已校正）
+│   ├── 03_setup.md             # ✅ 第 3 步  环境搭建记录（v0.3 状态回写）
 │   ├── 04_evaluation.md        # ✅ 第 6 步  评测报告（eval_agent.py 生成）
-│   └── 05_handover.md          # ✅ 第 7 步  交接手册
+│   └── 05_handover.md          # ✅ 第 7 步  交接手册（v1.1）
 ├── scripts/
 │   ├── schema.sql              # ✅ 第 3 步  建表 DDL
 │   ├── seed.sql                # ✅ 第 3 步  测试数据 + setval
@@ -62,11 +62,15 @@
 │   │   ├── test_tools.py       # ✅ 第 6 步  9 例
 │   │   └── test_prompts.py     # ✅ 第 6 步  15 例
 │   └── integration/
-│       └── __init__.py         # ✅ 第 2 步  保留占位，未产出场景测试
-└── api/                        # 第 8 步（可选）FastAPI 服务化时再建
+│       ├── __init__.py         # ✅ 第 2 步
+│       └── test_api.py         # ✅ 第 8 步  TestClient 离线集成测试（5 例）
+└── api/
+    ├── __init__.py             # ✅ 第 8 步  包标记
+    ├── schemas.py              # ✅ 第 8 步  Pydantic 请求 / 响应契约
+    └── app.py                  # ✅ 第 8 步  /health + /ask，复用 build_agent()
 ```
 
-> 目录是「长出来」的，不是一次建齐的。第 2 步只创建少量骨架，其余在第 3–7 步按需添加。**本蓝图已于 2026-12-04 交付前用 `git ls-files` 逐项对齐磁盘**：只画真实存在的文件，计划中但未产出的移入文末「计划中（未产出）」清单，逐条留痕见附三。
+> 目录是「长出来」的，不是一次建齐的。第 2 步只创建少量骨架，其余按需添加。**本蓝图已于 2026-12-04 交付前、2026-12-10 第 8 步收口时两次用 `git ls-files` 逐项对齐磁盘**：只画真实存在的文件，计划中但未产出的移入文末「计划中（未产出）」清单，逐条留痕见附三 / 附四。
 
 ## 3. 模块职责表（一个模块一件事）
 
@@ -79,7 +83,9 @@
 | `prompts.py` | 提示层 | `DB_SCHEMA`（三表结构 + 口径）+ `RULES`（七条行为规则，含 FR-7 策略 C 与 `status=error` 处理）+ `SYSTEM_PROMPT` | 不发请求、不组装 Agent |
 | `agent.py` | 编排层 | `build_agent()` 工厂：`create_agent(model, tools, system_prompt, checkpointer=MemorySaver())`，闭环工具调用四步 | 不写连接串、不做 SQL 校验（护栏在 `db.py`） |
 | `cli.py` | 交互层 | REPL 循环、按 `thread_id` 复用会话、`exit` / `Ctrl+C` 退出、异常时明确报错且不给结论 | 不含任何业务逻辑 |
-| `logging_conf.py` | 横切 | 统一日志格式与耗时记录 | **暂未实现**，FR-6 留到第 6/8 步 |
+| `api/schemas.py` | HTTP 契约层 | 声明 `AskRequest` / `AskResponse` / `HealthResponse`，让 FastAPI 自动校验与生成 OpenAPI | 不含业务判断、不 import 任何项目模块 |
+| `api/app.py` | HTTP 适配层 | `/health` 零依赖健康检查；`/ask` 把 HTTP 请求翻译成 `agent.invoke`，用 `@lru_cache` 懒单例复用 Agent、`uuid4()` 生成并回传 `thread_id`、异常映射 503 | 不重写业务逻辑、不回显 `str(exc)`、`/health` 不触发配置读取之外的外部依赖 |
+| `logging_conf.py` | 横切 | 统一日志格式与耗时记录 | **暂未实现**，FR-6 仍为可选项 |
 
 ## 4. 依赖方向（硬规则）
 
@@ -93,12 +99,15 @@ cli.py  →  agent.py  →  tools.py  →  db.py  →  PostgreSQL 16
              └─→ prompts.py
 ```
 
+> 第 8 步新增的 `api/app.py` 是与 `cli.py` **并列的第二个入口**：两者都只调 `build_agent()`，依赖方向没变，业务逻辑一行未改。这正是「先分层、后加入口」的回报。
+
 | 允许 | 禁止 |
 |---|---|
 | `agent.py` import `tools.py` / `llm.py` / `prompts.py` / `config.py` | `db.py` import `agent.py`（下层反向依赖上层） |
 | `tools.py` import `db.py` / `config.py` | `tools.py` 直接调 LLM（越层） |
 | 任意层 import `config.py` | `config.py` import 任何业务模块（会形成环） |
 | 测试代码 import `src` 任意模块 | 业务代码 import `tests`（生产代码不依赖测试） |
+| `api/app.py` import `agent.py` / `api/schemas.py`（与 `cli.py` 并列的第二个入口） | `api/app.py` 重写业务逻辑（只能复用 `build_agent()`） |
 
 **为什么单向**：① 不会出现循环导入；② 第 6 步可以用 Mock 替换 `db.py`，`tools.py` 以上完全不用改；③ 换 DeepSeek 模型只动 `llm.py`，换库只动 `db.py`。
 
@@ -112,22 +121,22 @@ cli.py  →  agent.py  →  tools.py  →  db.py  →  PostgreSQL 16
 | **SQL 脚本放 `scripts/` 而非包内** | 建库是一次性运维动作，不是运行时代码；放进包里会让「装包」和「建库」混在一起 |
 | **文档按步骤编号 `01_` `02_`** | 与 8 步路线一一对应，复盘时能按时间顺序读 |
 | **不引入 ORM** | psycopg3 直连，你能看见每一行 SQL 是怎么发出去的；符合「一点点敲、逐行理解」 |
-| **本步不创建 `api/`** | 服务化是第 8 步可选项，提前建空目录只会干扰主线 |
-| **5.4 暂不上自定义 middleware** | 只读护栏已在 `db.validate_readonly` 落地，更靠近执行点、更可靠；`before_model` / `after_model` 属进阶主题，耗时记录随 FR-6 留到第 6/8 步 |
+| **本步不创建 `api/`**（第 8 步已创建） | 服务化是第 8 步可选项，第 2 步提前建空目录只会干扰主线；2026-12-10 第 8 步收口时按真实文件补进蓝图 |
+| **5.4 暂不上自定义 middleware** | 只读护栏已在 `db.validate_readonly` 落地，更靠近执行点、更可靠；`before_model` / `after_model` 属进阶主题，耗时记录随 FR-6 顺延 |
 | **工具异常必须在工具边界收口** | 5.5 实测：异常冒泡会留下「有 `tool_calls`、无 `ToolMessage`」的孤儿消息污染 checkpointer，之后每轮请求都被 LLM 以 400 拒绝。翻译成 `status=error` 后状态永远完整 |
 
 ## 6. 一次问答的数据流（对照目录读一遍）
 
 | 顺序 | 经过的文件 | 发生什么 |
 |---|---|---|
-| 1 | `cli.py` | 读入「2024 年各品类销售额是多少？」 |
+| 1 | `cli.py` / `api/app.py` | 读入「2024 年各品类销售额是多少？」（两个入口任选其一） |
 | 2 | `config.py` | 提供 `DEEPSEEK_*` 与 `DB_DSN` |
 | 3 | `llm.py` + `prompts.py` | `get_llm()` 建模型，`SYSTEM_PROMPT`（表结构 + 七条规则）注入 `create_agent` |
 | 4 | `agent.py` | 模型输出 `tool_calls`，进入工具调用四步循环 |
 | 5 | `tools.py` | `query_database(sql)` 接收生成的 SELECT，转交 `run_query`；`Decimal`/`date` 归一化后返回 JSON；异常统一转成 `status=error` |
 | 6 | `db.py` | `validate_readonly` 校验 → 只读角色执行 → 0 行则标 `no_data` |
 | 7 | `agent.py` | `ToolMessage` 回填 rows → 模型基于 rows 生成中文结论；`no_data` / `error` 则按 FR-7 拒答 + 追问 |
-| 8 | `cli.py` | 打印答案；异常路径只报错不给结论。结构化日志 `logging_conf.py` 暂缓，FR-6 留到第 6/8 步 |
+| 8 | `cli.py` / `api/app.py` | 打印 / 返回答案；异常路径只报错不给结论（HTTP 层是 503 + 不回显 `str(exc)`）。结构化日志 `logging_conf.py` 暂缓 |
 
 ## 7. 需求 → 模块映射（保证没漏需求）
 
@@ -138,12 +147,12 @@ cli.py  →  agent.py  →  tools.py  →  db.py  →  PostgreSQL 16
 | FR-3 多轮会话记忆 | `agent.py` 的 `MemorySaver` + `thread_id`（5.4 已验 `history_len` 4→8→12） |
 | FR-4 一键重建示例库 | `scripts/schema.sql` + `seed.sql` + `init_db.py` |
 | FR-5 表结构与 PG 方言注入 | `prompts.py` 的 `DB_SCHEMA` + 规则 2 |
-| FR-6 结构化日志 | `logging_conf.py`（**暂缓**，第 6/8 步） |
+| FR-6 结构化日志 | `logging_conf.py`（**暂缓**，仍为可选项） |
 | FR-7 诚实边界 | `db.py` 的 `no_data` 信号 + `tools.py` 透传 / `error` 兜底 + `prompts.py` 规则 3 / 7 |
 | NFR-1 只读白名单 | `db.py` 的 `validate_readonly` |
 | NFR-2 只读角色 | `scripts/readonly_role.sql` |
-| NFR-3 Mock 测试 | `tests/conftest.py` 替换 `db.py` |
-| US-6 异常不编数值 | `tools.py` 的 `status=error` + `prompts.py` 规则 7 + `cli.py` 兜底报错 |
+| NFR-3 Mock 测试 | `tests/conftest.py` 替换 `db.py`；第 8 步 `tests/integration/test_api.py` 用 `monkeypatch` 替换 `get_agent` |
+| US-6 异常不编数值 | `tools.py` 的 `status=error` + `prompts.py` 规则 7 + `cli.py` / `api/app.py` 兜底报错 |
 | US-4/US-5 换模型换库不改代码 | `config.py` + 依赖单向 |
 
 ## 8. 第 2 步验证清单（门禁）
@@ -244,8 +253,23 @@ PyCharm 左侧 Project 树 → 右键项目根 → `New → Directory`，依次�
 | 项 | 原计划 | 现状 |
 |---|---|---|
 | `src/data_qa_agent/logging_conf.py` | FR-6 结构化日志 | 未实现；模块职责表保留「暂缓」说明 |
-| `tests/integration/test_scenarios.py` | D-1~D-6 集成测试 | 未产出；第 6 步走路线 A，用 `eval_agent.py` 真 Agent 观察代替硬断言 |
-| `api/` | 第 8 步可选 FastAPI 服务化 | 未建 |
+| `tests/integration/test_scenarios.py` | D-1~D-6 场景集成测试 | 未产出；第 6 步走路线 A，用 `eval_agent.py` 真 Agent 观察代替硬断言。注意第 8 步新增的 `test_api.py` 是 HTTP 路由测试，与本行不是同一个东西 |
+| `api/` | 第 8 步可选 FastAPI 服务化 | **已产出**（2026-12-10），已移入蓝图，见附四 |
 
 > 为什么单独列「计划中」而不是删掉：蓝图若画了不存在的文件，接手者会去找、以为自己 clone 不全；但完全不提，又会让人以为这些能力被砍了。**把「故意没做」和「忘了做」分开写**，是交付文档的基本诚实。
 
+## 附四：第 8 步服务化目录对齐（2026-12-10，v0.5）
+
+第 8 步收口时第二次用 `git ls-files` + 磁盘核对，把「当时正确、现在过期」的表述同步过来：
+
+| # | v0.4 表述 | 第 8 步后的现实 | 处理 |
+|---|---|---|---|
+| 1 | 蓝图 `└── api/  # 第 8 步（可选）服务化时再建` | `api/` 已产出 `__init__.py` / `schemas.py` / `app.py` 三个文件 | 换成真实目录树，标注出生步骤 |
+| 2 | `tests/integration/` 只有 `__init__.py` | 新增 `test_api.py`（5 例离线集成测试） | 补进蓝图；`test_scenarios.py` 仍未产出，保留在「计划中」 |
+| 3 | 模块职责表与依赖方向只有 `cli.py` 一个入口 | 新增 `api/app.py` 并列入口，复用同一 `build_agent()` | 职责表加两行；依赖方向补充说明（业务逻辑一行未改） |
+| 4 | 第 5 节决策「本步不创建 `api/`」 | 第 2 步不建是对的，第 8 步建了 | **历史决策不改写**，只在该行补注结果 |
+| 5 | V-2 验收判据写 `→ 0.1.0` | 当前版本 `0.2.0` | **历史验收记录不改写**，在此加注：那是第 2 步当时的实测值，当前值见 `pyproject.toml` / `__init__.py` / `api/app.py` 三处同步 |
+| 6 | 「计划中」清单 `api/` 标「未建」 | 已产出 | 改为已产出并指向本附 |
+| 7 | 数据流表第 1 / 8 步只写 `cli.py` | 两个入口 | 就地补上 `api/app.py`，并注明 HTTP 异常路径是 503 |
+
+> 为什么 4、5 不直接改掉：`0.1.0` 与「本步不创建」是**当时的事实**，改写历史等于伪造过程。做法仍是「历史不改写、状态就地更新、差异在这里留痕」——与第 7 步附三同一套规矩。

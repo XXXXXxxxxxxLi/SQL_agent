@@ -2,9 +2,9 @@
 
 | 项目 | 内容 |
 |---|---|
-| 版本 | v0.7（2026-12-04 交付前时态回写） |
-| 日期 | 2026-11-25 初稿 / 2026-12-02 两次修订 / 2026-12-04 交付回写 |
-| 状态 | 需求基准已定；第 1–7 步已落地，第 6 步评测观察项已闭环 |
+| 版本 | v0.8（2026-12-10 第 8 步服务化同步） |
+| 日期 | 2026-11-25 初稿 / 2026-12-02 两次修订 / 2026-12-04 交付回写 / 2026-12-10 服务化同步 |
+| 状态 | 需求基准已定；第 1–8 步已落地，第 6 步评测观察项已闭环 |
 | 目标 | 教学型实战项目，流程对齐公司 0→1 交付 |
 
 ## 修订记录
@@ -18,6 +18,7 @@
 | v0.5 | ⑩ 新增 **7.1 节「第 6 步评测观察项」**，登记 5.4 三问冒烟实测发现的三条边界问题（E-1 ~ E-3）与只读基线（E-4）；不改动既有 FR 与验收标准 | 5.4 冒烟实测 + 用户选 A（记入评测集、不打断收口） |
 | v0.6 | ⑪ 登记 **E-5**（异常恢复后模型编造过程叙述 / 承诺未发生的动作）；⑫ 记录 5.5 断库加测发现并修复的两处缺陷（DB 连接无超时、`tool_calls` 孤儿消息污染 checkpointer）；不改动既有 FR 与验收标准 | 5.5 断库加测 + 用户拍板方案 A |
 | v0.7 | ⑬ 交付前时态回写：把「第 6 步需/要补/要覆盖」等将来时表述改为已落地（见 `docs/04_evaluation.md`）；⑭ 登记协作约定变更（第 7 步起文档类交付改为助手写入文件 + 讲设计理由，不再逐段手敲）；**不改动任何 FR 与验收标准** | 第 7 步交付前文档一致性体检 + 用户拍板 |
+| v0.8 | ⑮ 第 8 步服务化同步：技术选型表标注 FastAPI 已落地、配置契约与排错提示对齐本机 `.env` 实测值（`deepseek-flash` / 不带 `/v1`）；⑯ 状态行回写为第 1–8 步；⑰ 登记协作约定变更（8.4 起剩余文档与收尾由助手写入并完成，不再逐节门禁）；**不改动任何 FR 与验收标准** | 第 8 步服务化收口 + 用户授权 |
 
 ## 1. 项目定位
 
@@ -84,7 +85,7 @@
 |---|---|---|
 | 框架 | **LangChain 1.x（≥1.5，<2）**：`create_agent` + middleware + checkpointer，底层跑 LangGraph | 1.0 GA（2025-10）后 `AgentExecutor` / `initialize_agent` 已废弃、2026-12 移除；按 1.x 学才对齐 2026 生产写法；`<2` 防未来 2.0 破坏性变更。LCEL 仅用于线性链 |
 | LLM | DeepSeek，`ChatOpenAI` 兼容接入 | OpenAI 兼容协议，支持 Function Calling；无需专用 SDK |
-| 模型名 | `deepseek-chat`，配置化 | 以开放平台当前模型列表为准；改名只动 `.env` |
+| 模型名 | `deepseek-flash`，配置化 | 以开放平台当前模型列表为准；改名只动 `.env` |
 | 数据库 | **PostgreSQL 16（Docker 本地部署）** | 遵循 SQL 标准更严格，对学标准 SQL 更友好；容器化后环境干净、可随时删库重建 |
 | 镜像 tag | 固定 `postgres:16` | 不用 `latest`，保证半年后跑起来仍是同一套行为（可复现） |
 | 驱动 | `psycopg[binary]`（psycopg3）直连 | 不引入 ORM，连接与执行过程对学习者完全透明 |
@@ -92,18 +93,18 @@
 | 配置 | `pydantic-settings` + `.env` | 类型安全、密钥隔离、多环境切换 |
 | 测试 | pytest + Mock LLM + Mock 数据库 | 离线、稳定、零费用 |
 | 版本 | Git + Conventional Commits | 真实协作规范 |
-| 服务化（可选） | FastAPI | 第 8 步再引入 |
+| 服务化 | **FastAPI（第 8 步已落地）** | 新增 HTTP 入口，业务逻辑复用 `build_agent()` 不改 |
 
 ### 配置契约（键名先定，值由你本机填）
 
 ```
 DEEPSEEK_API_KEY=sk-xxxxxxxxxxxxxxxx      # 只放本地 .env，绝不提交
-DEEPSEEK_BASE_URL=https://api.deepseek.com/v1
-DEEPSEEK_MODEL=deepseek-chat
+DEEPSEEK_BASE_URL=https://api.deepseek.com
+DEEPSEEK_MODEL=deepseek-flash
 DB_DSN=postgresql://agent_readonly:密码@127.0.0.1:5432/agent_bi
 ```
 
-> 排错提示：`base_url` 末尾的 `/v1` 不能漏，漏了会 404；若报「model 不存在」，去 DeepSeek 开放平台查当前模型名，改 `.env` 即可，不改代码。PG 默认端口 `5432`（不是 MySQL 的 3306）。
+> 排错提示：`base_url` 与模型名以开放平台当前文档与本机实测为准；本机 `.env` 用 `https://api.deepseek.com`（不带 `/v1`）+ `deepseek-flash`，5.0 冒烟已验证可用。若报「model 不存在」，去开放平台查当前模型名，改 `.env` 即可，不改代码。PG 默认端口 `5432`（不是 MySQL 的 3306）。
 
 ### PostgreSQL 方言约束（写进 Prompt 的规则）
 

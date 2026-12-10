@@ -4,6 +4,23 @@
 格式参照 Keep a Changelog 1.1.0：按版本分段，段内使用 Added / Changed / Fixed 等固定分组词。
 本项目尚未对外发布版本，故以「阶段里程碑」代替发版号，首个可运行版本记为 0.1.0。
 
+## [0.2.0] - 2026-12-10
+
+新增 HTTP 入口：把已可运行的 Agent 包成 FastAPI 服务，业务逻辑一行未改。
+
+### Added
+
+- FastAPI 服务化：`GET /health`（零外部依赖健康检查）与 `POST /ask`（中文提问 → 中文结论）。
+- `api/schemas.py` 三个 Pydantic 契约模型（`AskRequest` / `AskResponse` / `HealthResponse`），请求校验与 OpenAPI 文档由框架自动生成。
+- `api/app.py` 用 `@lru_cache` 懒单例复用 `build_agent()`：既保住 `MemorySaver` 的跨轮记忆，又让 `/health` 在缺 Key 时仍能启动；`thread_id` 缺省由 `uuid4()` 生成并随响应回传，调用方据此续接会话。
+- 异常映射 503：下游异常转成 `HTTPException(status_code=503)`，`detail` 只放异常类型名、不回显 `str(exc)`，并明确「本次没有取到任何数据，不给出结论」（FR-7）。与工具边界的 `status=error` 构成纵深防御第二道。
+- `tests/integration/test_api.py`：5 例离线集成测试，用 `TestClient` + `monkeypatch` Mock 掉 `get_agent`，覆盖 `/health`、`/ask` 200 与 `thread_id` 透传、422 请求校验、503 异常映射（含哨兵串不回显断言），不连库、不花 API 额度。
+
+### Changed
+
+- 版本号 `0.1.0` → `0.2.0`（`pyproject.toml`、`src/data_qa_agent/__init__.py`、`api/app.py` 三处同步）。加能力按 SemVer 进 MINOR，不是 PATCH。
+- 运行时依赖新增 `fastapi`、`uvicorn`；开发依赖新增 `httpx`（`TestClient` 底层客户端，显式声明而非依赖传递依赖）。
+
 ## [0.1.0] - 2026-12-03
 
 首个可运行版本：中文自然语言 → 只读 SQL → PostgreSQL → 中文结论的完整闭环。

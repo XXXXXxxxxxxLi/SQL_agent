@@ -2,8 +2,8 @@
 
 | 项目 | 内容 |
 |---|---|
-| 版本 | v0.2（2026-12-04 交付前状态回写） |
-| 日期 | 2026-11-25 初稿 / 2026-12-04 回写 |
+| 版本 | v0.3（2026-12-10 配置值对齐本机实测） |
+| 日期 | 2026-11-25 初稿 / 2026-12-04 回写 / 2026-12-10 配置值同步 |
 | 项目根 | `D:\pycharm\SQL_agent` |
 | 状态 | **第 3 步全部完成**（3.1~3.5 均已实测通过）；本文件为执行记录，状态已按交付体检回写 |
 
@@ -133,8 +133,8 @@ psycopg 3.3.9 / pydantic-settings 2.16.3 / pytest 9.2.0 / python-dotenv 1.2.4
 | 键 | 必填 | 默认值 | 用途 |
 |---|---|---|---|
 | `DEEPSEEK_API_KEY` | 是 | 无 | DeepSeek 密钥，只放 `.env` |
-| `DEEPSEEK_BASE_URL` | 否 | `https://api.deepseek.com/v1` | OpenAI 兼容端点，末尾 `/v1` 不能漏 |
-| `DEEPSEEK_MODEL` | 否 | `deepseek-chat` | 配置化，换模型不改代码 |
+| `DEEPSEEK_BASE_URL` | 否 | `https://api.deepseek.com` | OpenAI 兼容端点；本机实测用不带 `/v1` 的形式（5.0 冒烟通过），换写法以开放平台当前文档为准 |
+| `DEEPSEEK_MODEL` | 否 | `deepseek-flash` | 配置化，换模型不改代码 |
 | `DB_DSN` | 是 | 无 | PG 连接串；3.3 起容器、3.4 建只读角色按此值 |
 
 ### 安全底线
